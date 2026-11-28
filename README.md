@@ -175,6 +175,20 @@ java -jar build/music-recommender.jar evaluate --events examples/chronological-p
 
 Both rankings train on plays strictly before the cutoff. In this example, Maya discovers two tracks at the cutoff. Track ID breaks the tie, making `t03` her target. Personalization ranks it first and popularity ranks it third, giving both a HitRate@3 of 1 and MRR@3 values of 1 and 1/3 respectively. Lee only repeats a track and the newcomer has no training plays, so both are skipped.
 
+### JSON evaluation reports
+
+Use the packaged CLI to capture both models’ scores in one JSON object.
+
+```sh
+java -jar build/music-recommender.jar evaluate --format json --limit 3
+```
+
+```json
+{"mode":"aggregate","limit":3,"eligibleListeners":6,"personalized":{"hitRate":0.5,"mrr":0.25},"popularity":{"hitRate":0.6666666666666666,"mrr":0.5833333333333334}}
+```
+
+Adding `--format json` to the chronological example sets `mode` to `chronological` and includes integer counts `missingTraining` and `missingDiscovery`. In either mode, zero eligible listeners yields JSON `null` for each model’s hit rate and MRR. The default format is `text`.
+
 ## Use from Java
 
 Add `build/music-recommender.jar` to your classpath. A single model can serve multiple listeners from the same snapshot.

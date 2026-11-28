@@ -32,6 +32,7 @@ public final class Main {
               --listens FILE    Listening history (default examples/listens.tsv)
               --feedback FILE   Listener feedback for serve, recommend, hide, and unhide
               --events FILE     Timestamped plays for chronological evaluation
+              --format FORMAT   Evaluation output: text (default) or json
               --cutoff TIME     Evaluation boundary with UTC offset (requires --events)
               --version         Print the packaged source revision and exit
               --help            Show usage
@@ -89,6 +90,7 @@ public final class Main {
             List<String> seeds = new ArrayList<>();
             int limit = 5;
             int maxPerArtist = Integer.MAX_VALUE;
+            boolean jsonReport = false;
             int port = 8080;
             while (next < args.length) {
                 String option = args[next++];
@@ -105,6 +107,14 @@ public final class Main {
                     case "--feedback" -> {
                         if (args[0].equals("evaluate")) throw new IllegalArgumentException("--feedback requires serve, recommend, hide, or unhide");
                         feedback = Path.of(value);
+                    }
+                    case "--format" -> {
+                        if (!args[0].equals("evaluate")) throw new IllegalArgumentException("--format requires evaluate");
+                        jsonReport = switch (value) {
+                            case "json" -> true;
+                            case "text" -> false;
+                            default -> throw new IllegalArgumentException("--format requires text or json");
+                        };
                     }
                     case "--events" -> events = Path.of(value);
                     case "--cutoff" -> {
@@ -153,6 +163,10 @@ public final class Main {
                 }
                 var catalog = MusicData.loadCatalog(tracks);
                 var report = Evaluator.evaluateDiscovery(catalog, MusicData.loadEvents(events, catalog), cutoff, limit);
+                if (jsonReport) {
+                    printJsonEvaluation(report.rankings(), limit, report, out);
+                    return 0;
+                }
                 out.println("Eligible listeners: " + report.rankings().listeners());
                 out.println("Skipped without training history: " + report.missingTraining());
                 out.println("Skipped without future discovery: " + report.missingDiscovery());
@@ -176,7 +190,9 @@ public final class Main {
                     return 1;
                 }
             } else if (user == null) {
-                printEvaluation(Evaluator.evaluate(data, limit), limit, out);
+                var report = Evaluator.evaluate(data, limit);
+                if (jsonReport) printJsonEvaluation(report, limit, null, out);
+                else printEvaluation(report, limit, out);
             } else {
                 Set<String> hidden = feedback == null ? Set.of() : MusicData.loadHiddenTracks(feedback, user, data.tracks());
                 var picks = new Recommender(data).recommend(user, limit, maxPerArtist, hidden, seeds);
@@ -213,6 +229,24 @@ public final class Main {
             // Non-numeric and out-of-range values get the same usage hint.
         }
         throw new IllegalArgumentException(option + " requires a positive integer");
+    }
+
+    private static void printJsonEvaluation(Evaluator.Report report, int limit,
+                                            Evaluator.DiscoveryReport discovery, PrintStream out) {
+        String mode = discovery == null ? "aggregate" : "chronological";
+        String skips = discovery == null ? "" : ",\"missingTraining\":" + discovery.missingTraining()
+                + ",\"missingDiscovery\":" + discovery.missingDiscovery();
+        boolean measured = report.listeners() > 0;
+        out.printf(Locale.ROOT, "{\"mode\":\"%s\",\"limit\":%d,\"eligibleListeners\":%d,"
+                        + "\"personalized\":%s,\"popularity\":%s%s}%n",
+                mode, limit, report.listeners(),
+                jsonMetrics(measured, report.hitRate(), report.meanReciprocalRank()),
+                jsonMetrics(measured, report.popularityHitRate(), report.popularityMeanReciprocalRank()), skips);
+    }
+
+    private static String jsonMetrics(boolean measured, double hitRate, double mrr) {
+        return "{\"hitRate\":" + (measured ? Double.toString(hitRate) : "null")
+                + ",\"mrr\":" + (measured ? Double.toString(mrr) : "null") + "}";
     }
 
     private static void printEvaluation(Evaluator.Report report, int limit, PrintStream out) {
