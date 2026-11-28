@@ -19,6 +19,9 @@ public final class MainTest {
         check(run("recommend").status() != 0, "Missing listener");
         check(run("evaluate", "--tracks").status() != 0, "Missing option value");
 
+        Result repeatedLimit = run("recommend", "maya", "--limit", "1", "--limit", "2");
+        check(repeatedLimit.status() == 2 && repeatedLimit.out().isEmpty()
+                && repeatedLimit.err().contains("Duplicate option: --limit"), "Reject repeated limit");
         testOccupiedPort();
         testFavoriteTracks();
         String events = "examples/chronological-plays.tsv";
@@ -85,6 +88,11 @@ public final class MainTest {
                         && failed.err().startsWith("Could not update feedback " + unavailable + ": ")
                         && failed.err().contains(unavailable + ".lock"), "Update identifies feedback path and lock failure");
             }
+            Path alternate = dir.resolve("alternate.tsv");
+            Result repeatedFeedback = run("hide", "new", "s1", "--tracks", tracks.toString(),
+                    "--feedback", feedback.toString(), "--feedback", alternate.toString());
+            check(repeatedFeedback.status() == 2 && repeatedFeedback.err().contains("Duplicate option: --feedback")
+                    && !Files.exists(feedback) && !Files.exists(alternate), "Reject both feedback paths before writing");
             String[] hide = {"hide", "new", "s1", "--tracks", tracks.toString(), "--feedback", feedback.toString()};
             check(run(hide).status() == 0 && run(hide).status() == 0, "Repeat hide succeeds");
             String saved = Files.readString(feedback);

@@ -8,6 +8,7 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -92,8 +93,12 @@ public final class Main {
             int maxPerArtist = Integer.MAX_VALUE;
             boolean jsonReport = false;
             int port = 8080;
+            Set<String> seenOptions = new HashSet<>();
             while (next < args.length) {
                 String option = args[next++];
+                if (!option.equals("--seed-track") && !seenOptions.add(option)) {
+                    throw new IllegalArgumentException("Duplicate option: " + option);
+                }
                 if (next == args.length || args[next].startsWith("--")) {
                     throw new IllegalArgumentException("missing value for " + option);
                 }
