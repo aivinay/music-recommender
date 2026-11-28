@@ -89,6 +89,12 @@ music_recommendation_requests_total{status="400"} 1
 
 Only GET requests to `/recommendations` contribute to these counters. Scrapes and readiness checks leave the counts unchanged.
 
+The `music_recommendation_duration_seconds` histogram times each recommendation from handler entry through preparation of its success or error response, before the network write. Its inclusive upper bounds are 1, 5, 10, 25, 50, 100, 250, 500, and 1000 milliseconds, plus infinity. To estimate the 95th percentile in seconds over five minutes, use:
+
+```promql
+histogram_quantile(0.95, sum by (le) (rate(music_recommendation_duration_seconds_bucket[5m])))
+```
+
 To identify the build serving that port, run `curl -fsS "${base_url}/version"`. The JSON `revision` field contains the same value as the running JAR’s `--version` command, including `unknown` for builds without revision metadata.
 
 To personalize a new listener’s list with two favorites and return at most one song per artist, use the same server URL:

@@ -15,11 +15,9 @@ import java.util.StringJoiner;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLong;
 
 final class RecommendationServer implements AutoCloseable {
-    private final AtomicLong successfulRequests = new AtomicLong();
-    private final AtomicLong rejectedRequests = new AtomicLong();
+    private final RecommendationMetrics metrics = new RecommendationMetrics();
     private final HttpServer server;
     private final ThreadPoolExecutor workers;
 
@@ -59,7 +57,7 @@ final class RecommendationServer implements AutoCloseable {
                     exchange.getResponseHeaders().set("Allow", "GET");
                     reply(exchange, 405, "{\"error\":\"GET required\"}");
                 } else if (path.equals("/metrics")) {
-                    reply(exchange, 200, "text/plain; version=0.0.4; charset=utf-8", service.metrics());
+                    reply(exchange, 200, "text/plain; version=0.0.4; charset=utf-8", service.metrics.render());
                 } else if (path.equals("/version")) {
                     reply(exchange, 200, versionJson);
                 } else if (path.equals("/ready")) {
@@ -75,14 +73,11 @@ final class RecommendationServer implements AutoCloseable {
         return service;
     }
 
-    private String metrics() {
-        return "# TYPE music_recommendation_requests_total counter\n"
-                + "music_recommendation_requests_total{status=\"200\"} " + successfulRequests.get() + "\n"
-                + "music_recommendation_requests_total{status=\"400\"} " + rejectedRequests.get() + "\n";
-    }
-
     private void handle(HttpExchange exchange, Recommender model, int limit,
                                Map<String, Set<String>> hiddenByListener) throws IOException {
+        long started = System.nanoTime();
+        int status;
+        String result;
         String user = null;
         int maxPerArtist = Integer.MAX_VALUE;
         List<String> seeds = new ArrayList<>();
@@ -108,14 +103,14 @@ final class RecommendationServer implements AutoCloseable {
                 }
             }
             Set<String> hidden = user == null ? Set.of() : hiddenByListener.getOrDefault(user, Set.of());
-            String result = json(model.recommend(user, limit, maxPerArtist, hidden, seeds));
-            successfulRequests.incrementAndGet();
-            reply(exchange, 200, result);
-
+            result = json(model.recommend(user, limit, maxPerArtist, hidden, seeds));
+            status = 200;
         } catch (IllegalArgumentException e) {
-            rejectedRequests.incrementAndGet();
-            reply(exchange, 400, "{\"error\":" + quote(e.getMessage()) + "}");
+            result = "{\"error\":" + quote(e.getMessage()) + "}";
+            status = 400;
         }
+        metrics.record(status, System.nanoTime() - started);
+        reply(exchange, status, result);
     }
 
     private static int parseInteger(String parameter, String value) {

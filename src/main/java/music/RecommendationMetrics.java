@@ -1,0 +1,35 @@
+package music;
+
+final class RecommendationMetrics {
+    private static final String DURATION = "music_recommendation_duration_seconds";
+    private static final int[] BOUNDS_MS = {1, 5, 10, 25, 50, 100, 250, 500, 1000};
+    private final long[] buckets = new long[BOUNDS_MS.length];
+    private long successful;
+    private long rejected;
+    private double totalSeconds;
+
+    synchronized void record(int status, long elapsedNanos) {
+        if (status == 200) successful++;
+        else rejected++;
+        totalSeconds += elapsedNanos / 1_000_000_000.0;
+        for (int i = 0; i < BOUNDS_MS.length; i++) {
+            if (elapsedNanos <= BOUNDS_MS[i] * 1_000_000L) buckets[i]++;
+        }
+    }
+
+    synchronized String render() {
+        var output = new StringBuilder();
+        output.append("# TYPE music_recommendation_requests_total counter\n")
+                .append("music_recommendation_requests_total{status=\"200\"} ").append(successful).append('\n')
+                .append("music_recommendation_requests_total{status=\"400\"} ").append(rejected).append('\n')
+                .append("# TYPE ").append(DURATION).append(" histogram\n");
+        for (int i = 0; i < BOUNDS_MS.length; i++) {
+            output.append(DURATION).append("_bucket{le=\"").append(BOUNDS_MS[i] / 1000.0)
+                    .append("\"} ").append(buckets[i]).append('\n');
+        }
+        long count = successful + rejected;
+        return output.append(DURATION).append("_bucket{le=\"+Inf\"} ").append(count).append('\n')
+                .append(DURATION).append("_count ").append(count).append('\n')
+                .append(DURATION).append("_sum ").append(totalSeconds).append('\n').toString();
+    }
+}

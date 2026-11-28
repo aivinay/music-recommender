@@ -75,7 +75,8 @@ public final class RecommendationServerTest {
         String expected = "# TYPE music_recommendation_requests_total counter\n"
                 + "music_recommendation_requests_total{status=\"200\"} " + ok + "\n"
                 + "music_recommendation_requests_total{status=\"400\"} " + rejected + "\n";
-        if (response.statusCode() != 200 || !response.body().equals(expected)
+        if (response.statusCode() != 200 || !response.body().startsWith(expected)
+                || !response.body().lines().anyMatch(line -> line.equals("music_recommendation_duration_seconds_count " + (ok + rejected)))
                 || !response.headers().firstValue("Content-Type").orElse("").startsWith("text/plain; version=0.0.4")) {
             throw new AssertionError("Unexpected metrics response: " + response + " " + response.body());
         }
