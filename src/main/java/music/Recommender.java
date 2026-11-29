@@ -17,6 +17,8 @@ public final class Recommender {
     private static final Comparator<Recommendation> RANK_ORDER = Comparator
             .comparingDouble(Recommendation::score).reversed().thenComparing(pick -> pick.track().id());
     private static final String PEER_REASON = "Played by listeners with similar taste";
+    // Map.getOrDefault takes a boxed value even when the key is present.
+    private static final Double ZERO_SCORE = 0.0;
     private static final double PEER_WEIGHT = 0.45;
     private static final double GENRE_WEIGHT = 0.25;
     private static final double ARTIST_WEIGHT = 0.20;
@@ -57,7 +59,7 @@ public final class Recommender {
         long maxPlays = totalPlays.values().stream().mapToLong(Long::longValue).max().orElse(0);
         totalPlays.forEach((id, total) -> popularity.put(id, Math.log1p(total) / Math.log1p(maxPlays)));
         popularityRanking = catalog.values().stream().map(track -> {
-            double score = popularity.getOrDefault(track.id(), 0.0);
+            double score = popularity.getOrDefault(track.id(), ZERO_SCORE);
             return new Recommendation(track, score, popularityReason(score));
         }).sorted(RANK_ORDER).toList();
     }
@@ -129,12 +131,12 @@ public final class Recommender {
             if (heard.containsKey(track.id()) || hiddenTrackIds.contains(track.id())) {
                 continue;
             }
-            double popular = popularity.getOrDefault(track.id(), 0.0);
-            double peer = PEER_WEIGHT * peers.getOrDefault(track.id(), 0.0);
+            double popular = popularity.getOrDefault(track.id(), ZERO_SCORE);
+            double peer = PEER_WEIGHT * peers.getOrDefault(track.id(), ZERO_SCORE);
             String artistKey = normalizedLabels.get(track.artist());
             String genreKey = normalizedLabels.get(track.genre());
-            double genre = GENRE_WEIGHT * genres.getOrDefault(genreKey, 0.0);
-            double artist = ARTIST_WEIGHT * artists.getOrDefault(artistKey, 0.0);
+            double genre = GENRE_WEIGHT * genres.getOrDefault(genreKey, ZERO_SCORE);
+            double artist = ARTIST_WEIGHT * artists.getOrDefault(artistKey, ZERO_SCORE);
             double baseline = POPULARITY_WEIGHT * popular;
             double score = peer + genre + artist + baseline;
             if (top != null && top.size() == limit) {
@@ -234,7 +236,7 @@ public final class Recommender {
             Map<String, Double> neighbor = entry.getValue();
             double similarity = 0;
             for (var play : neighbor.entrySet()) {
-                similarity += play.getValue() * heard.getOrDefault(play.getKey(), 0.0);
+                similarity += play.getValue() * heard.getOrDefault(play.getKey(), ZERO_SCORE);
             }
             if (similarity > 0) {
                 similaritySum += similarity;
