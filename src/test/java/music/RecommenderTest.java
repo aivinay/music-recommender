@@ -21,6 +21,7 @@ public final class RecommenderTest {
         limitsTracksPerArtist();
         excludesHiddenTracks();
         matchesGenreAndArtist();
+        preservesDisplayLabels();
         accountsForRepeatListens();
         discoversSongsThroughSimilarListeners();
         handlesEmptyResultsAndInvalidLimits();
@@ -156,6 +157,19 @@ public final class RecommenderTest {
         close(0.10, result.get(2).score());
         equal("Matches a genre you play: jazz", result.get(0).reason());
         equal("More from an artist you play: NORTH", result.get(1).reason());
+    }
+
+    private static void preservesDisplayLabels() {
+        Track source = new Track("seed", "Origin", "İris", "INDIE");
+        Track genre = new Track("g", "Genre match", "Elsewhere", "InDiE");
+        Track artist = new Track("a", "Artist match", "i\u0307ris", "Pop");
+        var engine = model(List.of(source, genre, artist), List.of(new Listening("fan", "seed", 1)));
+        equal(List.of(new Recommender.Recommendation(genre, 0.25, "Matches a genre you play: InDiE"),
+                      new Recommender.Recommendation(artist, 0.20, "More from an artist you play: i\u0307ris")),
+                engine.recommend("fan", 2));
+        equal(List.of(new Recommender.Recommendation(genre, 0.25, "Shares a genre with Origin"),
+                      new Recommender.Recommendation(artist, 0.20, "Shares an artist with Origin")),
+                engine.recommend("new", 2, 1, Set.of(), List.of("seed")));
     }
 
     private static void accountsForRepeatListens() {

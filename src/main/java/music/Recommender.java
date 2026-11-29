@@ -22,6 +22,7 @@ public final class Recommender {
     private static final double ARTIST_WEIGHT = 0.20;
     private static final double POPULARITY_WEIGHT = 0.10;
 
+    private final Map<String, String> normalizedLabels;
     private final Map<String, Track> catalog = new TreeMap<>();
     private final Map<String, Map<String, Double>> listeners = new TreeMap<>();
     private final Map<String, Double> profileNorms = new HashMap<>();
@@ -30,9 +31,14 @@ public final class Recommender {
     private final List<Recommendation> popularityRanking;
 
     public Recommender(MusicData data) {
+        Map<String, String> labels = new HashMap<>();
         for (Track track : data.tracks()) {
             catalog.put(track.id(), track);
+            labels.computeIfAbsent(track.artist(), label -> label.toLowerCase(Locale.ROOT));
+            labels.computeIfAbsent(track.genre(), label -> label.toLowerCase(Locale.ROOT));
         }
+
+        normalizedLabels = Map.copyOf(labels);
 
         Map<String, Long> totalPlays = new HashMap<>();
         for (Listening row : data.history()) {
@@ -101,15 +107,17 @@ public final class Recommender {
         double weightSum = heard.values().stream().mapToDouble(Double::doubleValue).sum();
         heard.forEach((id, weight) -> {
             Track track = catalog.get(id);
+            String artistKey = normalizedLabels.get(track.artist());
+            String genreKey = normalizedLabels.get(track.genre());
             if (!favorites.isEmpty()) {
                 // Profile order is by track ID, so equally weighted sources have a stable tie break.
-                artistSources.merge(key(track.artist()), track,
+                artistSources.merge(artistKey, track,
                         (a, b) -> heard.get(a.id()) >= heard.get(b.id()) ? a : b);
-                genreSources.merge(key(track.genre()), track,
+                genreSources.merge(genreKey, track,
                         (a, b) -> heard.get(a.id()) >= heard.get(b.id()) ? a : b);
             }
-            artists.merge(key(track.artist()), weight / weightSum, Double::sum);
-            genres.merge(key(track.genre()), weight / weightSum, Double::sum);
+            artists.merge(artistKey, weight / weightSum, Double::sum);
+            genres.merge(genreKey, weight / weightSum, Double::sum);
         });
 
         Map<String, Double> peers = peerSupport(userId, heard);
@@ -123,8 +131,10 @@ public final class Recommender {
             }
             double popular = popularity.getOrDefault(track.id(), 0.0);
             double peer = PEER_WEIGHT * peers.getOrDefault(track.id(), 0.0);
-            double genre = GENRE_WEIGHT * genres.getOrDefault(key(track.genre()), 0.0);
-            double artist = ARTIST_WEIGHT * artists.getOrDefault(key(track.artist()), 0.0);
+            String artistKey = normalizedLabels.get(track.artist());
+            String genreKey = normalizedLabels.get(track.genre());
+            double genre = GENRE_WEIGHT * genres.getOrDefault(genreKey, 0.0);
+            double artist = ARTIST_WEIGHT * artists.getOrDefault(artistKey, 0.0);
             double baseline = POPULARITY_WEIGHT * popular;
             double score = peer + genre + artist + baseline;
             if (top != null && top.size() == limit) {
@@ -133,7 +143,7 @@ public final class Recommender {
                 top.remove();
             }
             String reason = strongestReason(track, peer, genre, artist, baseline, favorites,
-                    genreSources.get(key(track.genre())), artistSources.get(key(track.artist())));
+                    genreSources.get(genreKey), artistSources.get(artistKey));
             var pick = new Recommendation(track, score, reason);
             if (top == null) candidates.add(pick);
             else top.add(pick);
@@ -174,8 +184,8 @@ public final class Recommender {
         return new Recommendation(pick.track(), pick.score(), "Played by listeners who also played " + catalog.get(source).title());
     }
 
-    private static List<Recommendation> selectRanked(List<Recommendation> candidates, int limit,
-                                                     int maxPerArtist, Set<String> hiddenTrackIds) {
+    private List<Recommendation> selectRanked(List<Recommendation> candidates, int limit,
+                                              int maxPerArtist, Set<String> hiddenTrackIds) {
         if (hiddenTrackIds.isEmpty() && maxPerArtist >= limit) {
             return List.copyOf(candidates.subList(0, Math.min(limit, candidates.size())));
         }
@@ -184,7 +194,7 @@ public final class Recommender {
         for (Recommendation candidate : candidates) {
             if (hiddenTrackIds.contains(candidate.track().id())) continue;
             if (maxPerArtist < limit) {
-                String artist = key(candidate.track().artist());
+                String artist = normalizedLabels.get(candidate.track().artist());
                 int count = selectedByArtist.getOrDefault(artist, 0);
                 if (count >= maxPerArtist) continue;
                 selectedByArtist.put(artist, count + 1);
@@ -262,9 +272,5 @@ public final class Recommender {
 
     private static String popularityReason(double popular) {
         return popular > 0 ? "Popular across listening history" : "Explore an unplayed catalog track";
-    }
-
-    private static String key(String label) {
-        return label.toLowerCase(Locale.ROOT);
     }
 }
