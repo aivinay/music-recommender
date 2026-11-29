@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -113,6 +114,9 @@ public final class Recommender {
 
         Map<String, Double> peers = peerSupport(userId, heard);
         List<Recommendation> candidates = new ArrayList<>();
+        // With a binding artist cap, a lower-ranked track can still fill the result.
+        PriorityQueue<Recommendation> top = maxPerArtist >= limit && limit < catalog.size()
+                ? new PriorityQueue<>(RANK_ORDER.reversed()) : null;
         for (Track track : catalog.values()) {
             if (heard.containsKey(track.id()) || hiddenTrackIds.contains(track.id())) {
                 continue;
@@ -122,10 +126,19 @@ public final class Recommender {
             double genre = GENRE_WEIGHT * genres.getOrDefault(key(track.genre()), 0.0);
             double artist = ARTIST_WEIGHT * artists.getOrDefault(key(track.artist()), 0.0);
             double baseline = POPULARITY_WEIGHT * popular;
+            double score = peer + genre + artist + baseline;
+            if (top != null && top.size() == limit) {
+                // The catalog iterates in ascending ID order, so an equal score loses the tie.
+                if (Double.compare(score, top.element().score()) <= 0) continue;
+                top.remove();
+            }
             String reason = strongestReason(track, peer, genre, artist, baseline, favorites,
                     genreSources.get(key(track.genre())), artistSources.get(key(track.artist())));
-            candidates.add(new Recommendation(track, peer + genre + artist + baseline, reason));
+            var pick = new Recommendation(track, score, reason);
+            if (top == null) candidates.add(pick);
+            else top.add(pick);
         }
+        if (top != null) candidates.addAll(top);
         candidates.sort(RANK_ORDER);
         var selected = selectRanked(candidates, limit, maxPerArtist, Set.of());
         if (favorites.isEmpty()) return selected;
