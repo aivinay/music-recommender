@@ -39,7 +39,7 @@ sha256sum -c music-recommender.jar.sha256
 java -jar music-recommender.jar --version
 ```
 
-The checksum should report `OK` for the JAR, `build-info.txt`, and each example TSV. Open `build-info.txt` in the extracted directory to find the source SHA and the publishing JVM’s vendor, full runtime version, operating system, and architecture. Use these values when selecting a toolchain for a rebuild. Compare the printed revision with the full commit SHA linked from the run. On macOS, use `shasum -a 256 -c music-recommender.jar.sha256` for the checksum.
+The checksum should report `OK` for the JAR, `build-info.txt`, each example TSV, and both demo JSON reports. Open `build-info.txt` in the extracted directory to find the source SHA and the publishing JVM’s vendor, full runtime version, operating system, and architecture. Use these values when selecting a toolchain for a rebuild. Compare the printed revision with the full commit SHA linked from the run. On macOS, use `shasum -a 256 -c music-recommender.jar.sha256` for the checksum.
 
 From the extracted directory, run Maya’s example recommendation using the included catalog and listening history:
 
@@ -48,6 +48,14 @@ java -jar music-recommender.jar recommend maya --limit 1
 ```
 
 The first result should be `t03`, **Last Train in Violet** by Copper Meridian.
+
+The download includes `reports/aggregate.json` and `reports/chronological.json`. These demo measurements compare personalized rankings with the popularity baseline on the bundled examples. To reproduce them, run the following from the extracted directory and compare the JSON objects with the corresponding files in `reports/`.
+
+```sh
+java -jar music-recommender.jar evaluate --limit 3 --format json
+java -jar music-recommender.jar evaluate --limit 3 --format json \
+  --events examples/chronological-plays.tsv --cutoff 2026-01-01T00:00:00Z
+```
 
 ## Request recommendations over HTTP
 

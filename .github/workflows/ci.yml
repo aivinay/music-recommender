@@ -27,7 +27,11 @@ jobs:
           printf 'source.sha = %s\n' "$GITHUB_SHA" > build-info.txt
           java -XshowSettings:properties -version 2>&1 |
             sed -nE 's/^ +((java\.vendor|java\.runtime\.version|os\.name|os\.arch) = .+)$/\1/p' >> build-info.txt
-          sha256sum music-recommender.jar build-info.txt examples/*.tsv > music-recommender.jar.sha256
+          mkdir -p reports
+          java -jar music-recommender.jar evaluate --limit 3 --format json > reports/aggregate.json
+          java -jar music-recommender.jar evaluate --limit 3 --format json \
+            --events examples/chronological-plays.tsv --cutoff 2026-01-01T00:00:00Z > reports/chronological.json
+          sha256sum music-recommender.jar build-info.txt examples/*.tsv reports/*.json > music-recommender.jar.sha256
       - name: Upload the demo package
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.java == '17'
         uses: actions/upload-artifact@v7
@@ -38,6 +42,7 @@ jobs:
             build/music-recommender.jar.sha256
             build/build-info.txt
             build/examples/*.tsv
+            build/reports/*.json
           if-no-files-found: error
           overwrite: true
 
@@ -64,3 +69,12 @@ jobs:
           grep -E '^os\.name = .+' build-info.txt
           java -jar music-recommender.jar recommend maya --limit 1 > ranking.tsv
           test "$(cut -f1,2 ranking.tsv | sed -n '2p')" = $'1\tt03'
+      - name: Reproduce downloaded demo reports
+        run: |
+          java -jar music-recommender.jar evaluate --limit 3 --format json > aggregate.json
+          java -jar music-recommender.jar evaluate --limit 3 --format json \
+            --events examples/chronological-plays.tsv --cutoff 2026-01-01T00:00:00Z > chronological.json
+          for report in aggregate.json chronological.json; do
+            jq --exit-status --slurp 'length == 2 and (.[0] | type) == "object" and .[0] == .[1]' \
+              "reports/$report" "$report"
+          done
