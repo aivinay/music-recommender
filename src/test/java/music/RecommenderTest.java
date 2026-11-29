@@ -17,6 +17,7 @@ public final class RecommenderTest {
         filtersPopularityRanking();
         usesTemporaryFavorites();
         explainsPeerFavorites();
+        personalizedTopKMatchesFullRanking();
         limitsTracksPerArtist();
         excludesHiddenTracks();
         matchesGenreAndArtist();
@@ -86,6 +87,23 @@ public final class RecommenderTest {
                 new Recommender.Recommendation(GENRE, 0, "Explore an unplayed catalog track"),
                 new Recommender.Recommendation(PEER, 0, "Explore an unplayed catalog track")), filtered);
         equal(List.of("hit", "artist", "seed"), ids(engine.recommend("another", 3)));
+    }
+
+    private static void personalizedTopKMatchesFullRanking() {
+        Track tied = new Track("genre2", "Second Skyline", "South", "jazz");
+        var engine = model(List.of(SEED, PEER, GENRE, tied, ARTIST, HIT),
+                List.of(new Listening("me", "artist", 1), new Listening("neighbor", "seed", 3),
+                        new Listening("neighbor", "peer", 3)));
+        var hidden = Set.of("hit");
+        var seeds = List.of("seed");
+        // Only three tracks are eligible, so this cap leaves their full ranking intact.
+        var full = engine.recommend("me", 6, 5, hidden, seeds);
+        equal(List.of("peer", "genre", "genre2"), ids(full));
+        equal(full.get(1).score(), full.get(2).score());
+        for (int limit : List.of(1, 2, 3, Integer.MAX_VALUE)) {
+            equal(full.subList(0, Math.min(limit, full.size())),
+                    engine.recommend("me", limit, Integer.MAX_VALUE, hidden, seeds));
+        }
     }
 
     private static void limitsTracksPerArtist() {
