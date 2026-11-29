@@ -169,7 +169,7 @@ public final class Main {
                 var catalog = MusicData.loadCatalog(tracks);
                 var report = Evaluator.evaluateDiscovery(catalog, MusicData.loadEvents(events, catalog), cutoff, limit);
                 if (jsonReport) {
-                    printJsonEvaluation(report.rankings(), limit, report, out);
+                    printJsonEvaluation(report.rankings(), limit, report, cutoff, out);
                     return 0;
                 }
                 out.println("Eligible listeners: " + report.rankings().listeners());
@@ -196,7 +196,7 @@ public final class Main {
                 }
             } else if (user == null) {
                 var report = Evaluator.evaluate(data, limit);
-                if (jsonReport) printJsonEvaluation(report, limit, null, out);
+                if (jsonReport) printJsonEvaluation(report, limit, null, null, out);
                 else printEvaluation(report, limit, out);
             } else {
                 Set<String> hidden = feedback == null ? Set.of() : MusicData.loadHiddenTracks(feedback, user, data.tracks());
@@ -237,16 +237,17 @@ public final class Main {
     }
 
     private static void printJsonEvaluation(Evaluator.Report report, int limit,
-                                            Evaluator.DiscoveryReport discovery, PrintStream out) {
+                                            Evaluator.DiscoveryReport discovery, Instant cutoff, PrintStream out) {
         String mode = discovery == null ? "aggregate" : "chronological";
-        String skips = discovery == null ? "" : ",\"missingTraining\":" + discovery.missingTraining()
+        String discoveryFields = discovery == null ? "" : ",\"cutoff\":\"" + cutoff + "\""
+                + ",\"missingTraining\":" + discovery.missingTraining()
                 + ",\"missingDiscovery\":" + discovery.missingDiscovery();
         boolean measured = report.listeners() > 0;
         out.printf(Locale.ROOT, "{\"mode\":\"%s\",\"limit\":%d,\"eligibleListeners\":%d,"
                         + "\"personalized\":%s,\"popularity\":%s%s}%n",
                 mode, limit, report.listeners(),
                 jsonMetrics(measured, report.hitRate(), report.meanReciprocalRank()),
-                jsonMetrics(measured, report.popularityHitRate(), report.popularityMeanReciprocalRank()), skips);
+                jsonMetrics(measured, report.popularityHitRate(), report.popularityMeanReciprocalRank()), discoveryFields);
     }
 
     private static String jsonMetrics(boolean measured, double hitRate, double mrr) {
