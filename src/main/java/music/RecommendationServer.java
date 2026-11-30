@@ -112,6 +112,7 @@ final class RecommendationServer implements AutoCloseable {
             status = 400;
         }
         metrics.record(status, System.nanoTime() - started);
+        exchange.getResponseHeaders().set("Cache-Control", "no-store");
         reply(exchange, status, result);
     }
 

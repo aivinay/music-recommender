@@ -156,6 +156,7 @@ public final class RecommendationServerTest {
 
     private static void assertBadRequest(HttpClient client, int port, String query, String message) throws Exception {
         var response = request(client, port, query).get(10, TimeUnit.SECONDS);
+        assertNoStore(response);
         String mediaType = response.headers().firstValue("Content-Type").orElse("").split(";", 2)[0];
         String expected = "{\"error\":\"" + message + "\"}";
         if (response.statusCode() != 400 || !mediaType.equalsIgnoreCase("application/json")
@@ -164,7 +165,14 @@ public final class RecommendationServerTest {
         }
     }
 
+    private static void assertNoStore(HttpResponse<String> response) {
+        if (!response.headers().allValues("Cache-Control").equals(List.of("no-store"))) {
+            throw new AssertionError("Expected Cache-Control: no-store on " + response);
+        }
+    }
+
     private static void assertRanking(HttpResponse<String> response, List<Recommender.Recommendation> picks) {
+        assertNoStore(response);
         var expected = new StringJoiner(",", "{\"recommendations\":[", "]}");
         for (var pick : picks) {
             var track = pick.track();
