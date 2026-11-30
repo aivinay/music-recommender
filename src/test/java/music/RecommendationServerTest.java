@@ -34,6 +34,9 @@ public final class RecommendationServerTest {
             assertBadRequest(client, server.port(), "?user=maya&user=theo", "Duplicate query parameter 'user'");
             assertBadRequest(client, server.port(), "?user=maya&max-per-artist=1&max-per-artist=2",
                     "Duplicate query parameter 'max-per-artist'");
+            for (String padded : List.of("%20maya", "maya+", "%E2%80%83maya")) {
+                assertBadRequest(client, server.port(), "?user=" + padded, "User ID must not have leading or trailing whitespace");
+            }
             var encoded = request(client, server.port(), "?user=maya&%6cimit=1");
             assertRanking(encoded.get(10, TimeUnit.SECONDS), model.recommend("maya", 1));
 
@@ -121,7 +124,7 @@ public final class RecommendationServerTest {
     private static void assertListenerHistoryExtremes() throws Exception {
         var first = new Track("a", "First", "Artist", "Jazz");
         var favorite = new Track("z", "Favorite", "Artist", "Jazz");
-        var history = List.of(new Listening("regular", "a", 1), new Listening("regular", "z", 9));
+        var history = List.of(new Listening("regular listener", "a", 1), new Listening("regular listener", "z", 9));
         var model = new Recommender(new MusicData(List.of(first, favorite), history));
         try (var server = RecommendationServer.start(model, 0, 1, Map.of("hidden", Set.of("a", "z")))) {
             var client = HttpClient.newHttpClient();
@@ -131,7 +134,7 @@ public final class RecommendationServerTest {
 
             var hidden = request(client, server.port(), "?user=hidden").get(10, TimeUnit.SECONDS);
             assertRanking(hidden, List.of());
-            var regular = request(client, server.port(), "?user=regular").get(10, TimeUnit.SECONDS);
+            var regular = request(client, server.port(), "?user=regular%20listener").get(10, TimeUnit.SECONDS);
             assertRanking(regular, List.of());
         }
     }

@@ -145,6 +145,14 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         });
     }
 
+    static String parseRecommendationListener(String value) {
+        if (value.isBlank()) throw new IllegalArgumentException("User ID must not be blank");
+        if (!value.equals(value.strip())) {
+            throw new IllegalArgumentException("User ID must not have leading or trailing whitespace");
+        }
+        return value;
+    }
+
     static synchronized void setTrackHidden(Path feedback, String user, String trackId, List<Track> catalog, boolean hidden)
             throws IOException {
         if (user.isBlank() || !user.equals(user.strip()) || user.chars().anyMatch(c -> c == '\t' || c == '\n' || c == '\r')) {

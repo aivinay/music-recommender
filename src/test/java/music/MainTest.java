@@ -14,6 +14,11 @@ import java.time.Duration;
 public final class MainTest {
     public static void main(String[] args) throws Exception {
         check(run("recommend", "--help").out().contains("Usage:"), "Help for recommend");
+        for (String padded : java.util.List.of(" maya", "maya ", "\u2003maya")) {
+            Result result = run("recommend", padded, "--limit", "1");
+            check(result.status() == 2 && result.out().isEmpty()
+                    && result.err().contains("leading or trailing whitespace"), "Reject padded listener ID");
+        }
         Result badLimit = run("recommend", "maya", "--limit", "0");
         check(badLimit.status() != 0 && badLimit.err().contains("positive integer"), "Invalid limit");
         check(run("recommend").status() != 0, "Missing listener");
@@ -56,13 +61,13 @@ public final class MainTest {
             }
 
             Files.writeString(tracks, "id\ttitle\tartist\tgenre\ns1\tOne\tDuo\tJazz\ns2\tTwo\tDuo\tJazz\n");
-            Files.writeString(listens, "user_id\ttrack_id\tplays\nalex\ts1\t1\nalex\ts2\tinvalid\n");
+            Files.writeString(listens, "user_id\ttrack_id\tplays\nalex lee\ts1\t1\nalex lee\ts2\tinvalid\n");
             Result malformedHistory = run("serve", "--port", "0", "--tracks", tracks.toString(),
                     "--listens", listens.toString());
             check(malformedHistory.status() != 0 && malformedHistory.out().isEmpty()
                     && malformedHistory.err().contains(listens + ":3:"), "Malformed history identifies its row");
 
-            Files.writeString(listens, "user_id\ttrack_id\tplays\nalex\ts1\t8\n");
+            Files.writeString(listens, "user_id\ttrack_id\tplays\nalex lee\ts1\t8\n");
             Result capped = run("recommend", "new", "--tracks", tracks.toString(), "--listens", listens.toString(),
                     "--max-per-artist", "1");
             check(capped.status() == 0 && capped.out().lines().count() == 2 && capped.out().contains("1\ts1\t"),
@@ -72,7 +77,7 @@ public final class MainTest {
                 check(error.status() == 2 && error.err().contains("--max-per-artist"), "Invalid artist cap");
             }
             check(run("evaluate", "--max-per-artist", "1").status() == 2, "Artist cap requires recommend");
-            String[] recommend = {"recommend", "alex", "--tracks", tracks.toString(),
+            String[] recommend = {"recommend", "alex lee", "--tracks", tracks.toString(),
                     "--listens", listens.toString(), "--limit", "1"};
             Result result = run(recommend);
             check(result.status() == 0 && result.err().isEmpty(), "Successful recommendation");
@@ -125,7 +130,7 @@ public final class MainTest {
             check(invalid.status() == 1 && invalid.err().contains(feedback + ":3:")
                     && invalid.err().contains("missing"), "Unknown feedback track includes file and line");
 
-            Files.writeString(listens, "user_id\ttrack_id\tplays\nalex\ts1\t8\nalex\ts2\t2\n");
+            Files.writeString(listens, "user_id\ttrack_id\tplays\nalex lee\ts1\t8\nalex lee\ts2\t2\n");
             check(run(recommend).out().contains("No unheard tracks"), "Entire catalog heard");
             Result eval = run("evaluate", "--tracks", tracks.toString(), "--listens", listens.toString(),
                     "--limit", "1");

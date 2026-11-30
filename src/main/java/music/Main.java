@@ -74,7 +74,9 @@ public final class Main {
                         throw new IllegalArgumentException(args[0] + " requires a listener ID");
                     }
                     user = args[next++];
-                    if (!args[0].equals("recommend")) {
+                    if (args[0].equals("recommend")) {
+                        user = MusicData.parseRecommendationListener(user);
+                    } else {
                         if (next == args.length || args[next].startsWith("--")) {
                             throw new IllegalArgumentException(args[0] + " requires a track ID");
                         }
