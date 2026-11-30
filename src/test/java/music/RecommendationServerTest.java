@@ -90,6 +90,12 @@ public final class RecommendationServerTest {
                 || !ready.headers().firstValue("Content-Type").orElse("").startsWith("application/json")) {
             throw new AssertionError("Unexpected readiness response: " + ready + " " + ready.body());
         }
+        var head = client.send(HttpRequest.newBuilder(uri).method("HEAD", HttpRequest.BodyPublishers.noBody()).build(), body);
+        if (head.statusCode() != 200 || !head.body().isEmpty()
+                || !head.headers().firstValue("Content-Type").equals(ready.headers().firstValue("Content-Type"))
+                || !head.headers().firstValue("Content-Length").equals(ready.headers().firstValue("Content-Length"))) {
+            throw new AssertionError("Unexpected HEAD readiness response: " + head);
+        }
         var version = client.send(HttpRequest.newBuilder(uri.resolve("/version")).build(), body);
         if (version.statusCode() != 200 || !version.body().equals("{\"revision\":\"unknown\"}")
                 || !version.headers().firstValue("Content-Type").orElse("").startsWith("application/json")) {
@@ -98,7 +104,8 @@ public final class RecommendationServerTest {
         for (String path : List.of("/ready", "/version", "/metrics", "/recommendations")) {
             var request = HttpRequest.newBuilder(uri.resolve(path)).POST(HttpRequest.BodyPublishers.noBody()).build();
             var post = client.send(request, body);
-            if (post.statusCode() != 405 || !post.headers().firstValue("Allow").orElse("").equals("GET")) {
+            String allowed = path.equals("/ready") ? "GET, HEAD" : "GET";
+            if (post.statusCode() != 405 || !post.headers().firstValue("Allow").orElse("").equals(allowed)) {
                 throw new AssertionError("Unexpected method response for " + path + ": " + post);
             }
         }

@@ -50,17 +50,19 @@ final class RecommendationServer implements AutoCloseable {
         server.createContext("/", exchange -> {
             try {
                 String path = exchange.getRequestURI().getPath();
-                if (!path.equals("/ready") && !path.equals("/version") && !path.equals("/metrics")
+                String method = exchange.getRequestMethod();
+                boolean readiness = path.equals("/ready");
+                if (!readiness && !path.equals("/version") && !path.equals("/metrics")
                         && !path.equals("/recommendations")) {
                     reply(exchange, 404, "{\"error\":\"Unknown path\"}");
-                } else if (!exchange.getRequestMethod().equals("GET")) {
-                    exchange.getResponseHeaders().set("Allow", "GET");
-                    reply(exchange, 405, "{\"error\":\"GET required\"}");
+                } else if (!method.equals("GET") && !(readiness && method.equals("HEAD"))) {
+                    exchange.getResponseHeaders().set("Allow", readiness ? "GET, HEAD" : "GET");
+                    reply(exchange, 405, readiness ? "{\"error\":\"GET or HEAD required\"}" : "{\"error\":\"GET required\"}");
                 } else if (path.equals("/metrics")) {
                     reply(exchange, 200, "text/plain; version=0.0.4; charset=utf-8", service.metrics.render());
                 } else if (path.equals("/version")) {
                     reply(exchange, 200, versionJson);
-                } else if (path.equals("/ready")) {
+                } else if (readiness) {
                     reply(exchange, 200, "{\"status\":\"ready\"}");
                 } else {
                     service.handle(exchange, model, defaultLimit, hiddenByListener);
@@ -149,6 +151,11 @@ final class RecommendationServer implements AutoCloseable {
     private static void reply(HttpExchange exchange, int status, String contentType, String text) throws IOException {
         byte[] body = text.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", contentType);
+        if (exchange.getRequestMethod().equals("HEAD")) {
+            exchange.getResponseHeaders().set("Content-Length", Integer.toString(body.length));
+            exchange.sendResponseHeaders(status, -1);
+            return;
+        }
         exchange.sendResponseHeaders(status, body.length);
         exchange.getResponseBody().write(body);
     }

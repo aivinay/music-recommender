@@ -85,7 +85,7 @@ curl -fsS "${base_url}/recommendations?user=maya&limit=1"
 {"recommendations":[{"id":"t03","title":"Last Train in Violet","artist":"Copper Meridian","genre":"Breakbeat","score":0.5058485492490495,"explanation":"Matches a genre you play: Breakbeat"}]}
 ```
 
-After startup, `curl -fsS "${base_url}/ready"` returns `{"status":"ready"}` when the model is loaded and the HTTP service is accepting requests.
+After startup, `curl -fsS "${base_url}/ready"` returns `{"status":"ready"}` when the model is loaded and the HTTP service is accepting requests. For a headers-only probe, run `curl --fail --head "${base_url}/ready"` and check for HTTP 200.
 
 Scrape `curl -fsS "${base_url}/metrics"` for recommendation request counts since startup. For example, after two successful recommendation requests and one invalid request:
 
