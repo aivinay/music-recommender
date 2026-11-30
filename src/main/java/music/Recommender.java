@@ -31,8 +31,18 @@ public final class Recommender {
     private final Map<String, Double> popularity = new HashMap<>();
 
     private final List<Recommendation> popularityRanking;
+    private final int listeningRows;
+
+    int trackCount() {
+        return catalog.size();
+    }
+
+    int listeningRowCount() {
+        return listeningRows;
+    }
 
     public Recommender(MusicData data) {
+        listeningRows = data.history().size();
         Map<String, String> labels = new HashMap<>();
         for (Track track : data.tracks()) {
             catalog.put(track.id(), track);

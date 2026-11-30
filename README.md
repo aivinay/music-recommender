@@ -95,6 +95,8 @@ curl -fsS "${base_url}/recommendations?user=maya&limit=1"
 
 After startup, `curl -fsS "${base_url}/ready"` returns `{"status":"ready"}` when the model is loaded and the HTTP service is accepting requests. For a headers-only probe, run `curl --fail --head "${base_url}/ready"` and check for HTTP 200.
 
+The `music_catalog_tracks` and `music_listening_rows` gauges report the number of catalog tracks and aggregated listening rows in the running snapshot. A listener who played one track ten times contributes one listening row.
+
 Scrape `curl -fsS "${base_url}/metrics"` for recommendation request counts since startup. For example, after two successful recommendation requests and one invalid request:
 
 ```text
