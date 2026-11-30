@@ -21,6 +21,7 @@ public final class Main {
               recommend USER    Rank unheard tracks for a listener
               hide USER TRACK   Hide a track for one listener (requires --feedback)
               unhide USER TRACK   Restore a track for one listener (requires --feedback)
+              validate          Check server dataset files before startup
               serve             Serve JSON recommendations on loopback
               evaluate          Compare personalized and popularity rankings
 
@@ -31,7 +32,7 @@ public final class Main {
               --port N          HTTP port for serve (default 8080, 0 for ephemeral)
               --tracks FILE     Track catalog (default examples/tracks.tsv)
               --listens FILE    Listening history (default examples/listens.tsv)
-              --feedback FILE   Listener feedback for serve, recommend, hide, and unhide
+              --feedback FILE   Listener feedback for validate, serve, recommend, hide, and unhide
               --events FILE     Timestamped plays for chronological evaluation
               --format FORMAT   Evaluation output: text (default) or json
               --cutoff TIME     Evaluation boundary with UTC offset (requires --events)
@@ -65,6 +66,7 @@ public final class Main {
         try {
             String user = null;
             String feedbackTrack = null;
+            boolean validate = args[0].equals("validate");
             int next = 1;
             switch (args[0]) {
                 case "recommend", "hide", "unhide" -> {
@@ -79,7 +81,7 @@ public final class Main {
                         feedbackTrack = args[next++];
                     }
                 }
-                case "serve", "evaluate" -> { }
+                case "serve", "validate", "evaluate" -> { }
                 default -> throw new IllegalArgumentException("unknown command: " + args[0]);
             }
 
@@ -106,11 +108,14 @@ public final class Main {
                 if (feedbackTrack != null && !option.equals("--tracks") && !option.equals("--feedback")) {
                     throw new IllegalArgumentException("Unsupported " + args[0] + " option: " + option);
                 }
+                if (validate && !Set.of("--tracks", "--listens", "--feedback").contains(option)) {
+                    throw new IllegalArgumentException("Unsupported validate option: " + option);
+                }
                 switch (option) {
                     case "--tracks" -> tracks = Path.of(value);
                     case "--listens" -> listens = Path.of(value);
                     case "--feedback" -> {
-                        if (args[0].equals("evaluate")) throw new IllegalArgumentException("--feedback requires serve, recommend, hide, or unhide");
+                        if (args[0].equals("evaluate")) throw new IllegalArgumentException("--feedback requires validate, serve, recommend, hide, or unhide");
                         feedback = Path.of(value);
                     }
                     case "--format" -> {
@@ -184,9 +189,14 @@ public final class Main {
             }
 
             MusicData data = MusicData.load(tracks, listens == null ? Path.of("examples", "listens.tsv") : listens);
-            if (args[0].equals("serve")) {
+            if (validate || args[0].equals("serve")) {
                 Map<String, Set<String>> hidden = feedback == null ? Map.of()
                         : MusicData.loadHiddenTracksByListener(feedback, data.tracks());
+                if (validate) {
+                    out.printf(Locale.ROOT, "Valid dataset: %d tracks, %d listening rows.%n",
+                            data.tracks().size(), data.history().size());
+                    return 0;
+                }
                 try {
                     var server = RecommendationServer.start(new Recommender(data), port, limit, hidden);
                     out.println("Listening on http://127.0.0.1:" + server.port());

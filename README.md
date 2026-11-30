@@ -59,6 +59,14 @@ java -jar music-recommender.jar evaluate --limit 3 --format json \
 
 ## Request recommendations over HTTP
 
+Before deployment, check the catalog, history, and optional feedback file with the same loaders the server uses. Run from the repository root after `make build`:
+
+```sh
+java -jar build/music-recommender.jar validate --tracks examples/tracks.tsv --listens examples/listens.tsv
+```
+
+Add `--feedback FILE` if the deployment uses feedback. Validation exits after reporting the dataset counts or a file error.
+
 From the repository root, start the server with the example dataset. Port `0` lets the operating system choose an available loopback port.
 
 ```sh

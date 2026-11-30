@@ -33,6 +33,7 @@ test: build
 		test "$$version" = "$$REVISION"
 	@$(JAVA) -jar $(ARTIFACT) recommend maya --limit 3 > /dev/null
 	@$(JAVA) -jar $(ARTIFACT) evaluate --limit 3 > /dev/null
+	@python3 src/test/sh/validate-dataset.py "$(JAVA)" "$(ARTIFACT)"
 	@python3 src/test/sh/evaluation-json.py "$(JAVA)" "$(ARTIFACT)"
 	@bash src/test/sh/feedback-write-failure.sh "$(JAVA)" "$(ARTIFACT)"
 	@bash src/test/sh/packaged-readiness.sh "$(JAVA)" "$(ARTIFACT)"
