@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /** A snapshot of the catalog and its aggregated listening history. */
@@ -94,22 +95,28 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     }
 
     public static List<PlayEvent> loadEvents(Path events, List<Track> catalog) throws IOException {
+        List<PlayEvent> plays = new ArrayList<>();
+        forEachEvent(events, catalog, plays::add);
+        return List.copyOf(plays);
+    }
+
+    static void forEachEvent(Path events, List<Track> catalog, Consumer<PlayEvent> consume) throws IOException {
         Set<String> trackIds = new HashSet<>();
         for (Track track : catalog) {
             trackIds.add(track.id());
         }
-        return List.copyOf(readTable(events, "user_id\ttrack_id\tplayed_at", fields -> {
+        forEachRow(events, "user_id\ttrack_id\tplayed_at", fields -> {
             if (!trackIds.contains(fields[1])) {
                 throw new IllegalArgumentException("Unknown track ID '" + fields[1] + "'");
             }
             try {
                 Instant playedAt = OffsetDateTime.parse(fields[2]).toInstant();
-                return new PlayEvent(fields[0], fields[1], playedAt);
+                consume.accept(new PlayEvent(fields[0], fields[1], playedAt));
             } catch (DateTimeParseException error) {
                 throw new IllegalArgumentException("Expected ISO-8601 played_at with an explicit UTC offset, found '"
                         + fields[2] + "'", error);
             }
-        }));
+        });
     }
 
     /** Reads hidden tracks for one listener from a shared feedback table. */
@@ -214,15 +221,20 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
 
     private static <T> List<T> readTable(Path path, String header, Function<String[], T> parseRow)
             throws IOException {
-        String[] columns = header.split("\t");
         List<T> rows = new ArrayList<>();
+        forEachRow(path, header, fields -> rows.add(parseRow.apply(fields)));
+        return rows;
+    }
+
+    private static void forEachRow(Path path, String header, Consumer<String[]> consume) throws IOException {
+        String[] columns = header.split("\t");
         try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             String firstLine = reader.readLine();
             if (!header.equals(firstLine) && !("\uFEFF" + header).equals(firstLine)) {
                 throw new IOException(path + ":1: Expected tab-separated header " + String.join(", ", columns));
             }
             String line;
-            int lineNumber = 1;
+            long lineNumber = 1;
             while ((line = reader.readLine()) != null) {
                 lineNumber++;
                 String[] fields = line.split("\t", -1);
@@ -236,7 +248,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
                             throw new IllegalArgumentException("Missing " + columns[i]);
                         }
                     }
-                    rows.add(parseRow.apply(fields));
+                    consume.accept(fields);
                 } catch (IllegalArgumentException error) {
                     throw new IOException(path + ":" + lineNumber + ": " + error.getMessage(), error);
                 }
@@ -244,6 +256,5 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         } catch (CharacterCodingException error) {
             throw new IOException(path + ": Expected UTF-8 text", error);
         }
-        return rows;
     }
 }

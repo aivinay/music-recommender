@@ -44,6 +44,10 @@ with tempfile.TemporaryDirectory() as directory:
         invalid = validate("--tracks", catalog, "--events", events)
         assert invalid.returncode == 1 and not invalid.stdout
         assert f"{events}:2:" in invalid.stderr and diagnostic in invalid.stderr
+    events.write_text(header + "maya\tx\t2026-01-01T00:00:00Z\n" * 1000 + "maya\tx\tyesterday\n")
+    late = validate("--tracks", catalog, "--events", events)
+    assert late.returncode == 1 and not late.stdout
+    assert f"{events}:1002:" in late.stderr and "ISO-8601" in late.stderr
     for option, value in [("--listens", "missing"), ("--feedback", "missing"), ("--cutoff", "2026-01-01T00:00:00Z")]:
         conflict = validate("--events", "missing-events", option, value)
         assert conflict.returncode == 2 and not conflict.stdout and option in conflict.stderr

@@ -178,12 +178,13 @@ public final class Main {
                     throw new IllegalArgumentException("Use --events and --cutoff together with evaluate, without --listens");
                 }
                 var catalog = MusicData.loadCatalog(tracks);
-                var plays = MusicData.loadEvents(events, catalog);
                 if (validate) {
-                    printEventSummary(out, catalog.size(), plays);
+                    var summary = new EventSummary();
+                    MusicData.forEachEvent(events, catalog, summary::add);
+                    summary.print(out, catalog.size());
                     return 0;
                 }
-                var report = Evaluator.evaluateDiscovery(catalog, plays, cutoff, limit);
+                var report = Evaluator.evaluateDiscovery(catalog, MusicData.loadEvents(events, catalog), cutoff, limit);
                 if (jsonReport) {
                     printJsonEvaluation(report.rankings(), limit, report, cutoff, out);
                     return 0;
@@ -245,20 +246,23 @@ public final class Main {
         }
     }
 
-    private static void printEventSummary(PrintStream out, int tracks, List<MusicData.PlayEvent> plays) {
-        out.printf(Locale.ROOT, "Valid event dataset (tracks=%d, events=%d).%n", tracks, plays.size());
-        if (plays.isEmpty()) {
-            out.println("UTC event range: empty");
-            return;
+    private static final class EventSummary {
+        private long count;
+        private Instant earliest = Instant.MAX;
+        private Instant latest = Instant.MIN;
+
+        void add(MusicData.PlayEvent event) {
+            Instant time = event.playedAt();
+            if (time.isBefore(earliest)) earliest = time;
+            if (time.isAfter(latest)) latest = time;
+            count++;
         }
-        Instant earliest = plays.get(0).playedAt();
-        Instant latest = earliest;
-        for (var play : plays) {
-            Instant instant = play.playedAt();
-            if (instant.isBefore(earliest)) earliest = instant;
-            if (instant.isAfter(latest)) latest = instant;
+
+        void print(PrintStream out, int tracks) {
+            out.printf(Locale.ROOT, "Valid event dataset (tracks=%d, events=%d).%n", tracks, count);
+            if (count == 0) out.println("UTC event range: empty");
+            else out.printf("UTC event range: %s to %s%n", earliest, latest);
         }
-        out.printf("UTC event range: %s to %s%n", earliest, latest);
     }
 
     private static int parsePositive(String option, String value) {
