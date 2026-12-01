@@ -21,7 +21,7 @@ public final class Main {
               recommend USER    Rank unheard tracks for a listener
               hide USER TRACK   Hide a track for one listener (requires --feedback)
               unhide USER TRACK   Restore a track for one listener (requires --feedback)
-              validate          Check server dataset files before startup
+              validate          Check server data or chronological event files
               serve             Serve JSON recommendations on loopback
               evaluate          Compare personalized and popularity rankings
 
@@ -110,7 +110,7 @@ public final class Main {
                 if (feedbackTrack != null && !option.equals("--tracks") && !option.equals("--feedback")) {
                     throw new IllegalArgumentException("Unsupported " + args[0] + " option: " + option);
                 }
-                if (validate && !Set.of("--tracks", "--listens", "--feedback").contains(option)) {
+                if (validate && !Set.of("--tracks", "--listens", "--feedback", "--events").contains(option)) {
                     throw new IllegalArgumentException("Unsupported validate option: " + option);
                 }
                 switch (option) {
@@ -170,11 +170,20 @@ public final class Main {
                 return 0;
             }
             if (events != null || cutoff != null) {
-                if (!args[0].equals("evaluate") || events == null || cutoff == null || listens != null) {
+                if (validate) {
+                    if (listens != null || feedback != null) {
+                        throw new IllegalArgumentException("validate --events cannot be combined with --listens or --feedback");
+                    }
+                } else if (!args[0].equals("evaluate") || events == null || cutoff == null || listens != null) {
                     throw new IllegalArgumentException("Use --events and --cutoff together with evaluate, without --listens");
                 }
                 var catalog = MusicData.loadCatalog(tracks);
-                var report = Evaluator.evaluateDiscovery(catalog, MusicData.loadEvents(events, catalog), cutoff, limit);
+                var plays = MusicData.loadEvents(events, catalog);
+                if (validate) {
+                    out.printf(Locale.ROOT, "Valid event dataset (tracks=%d, events=%d).%n", catalog.size(), plays.size());
+                    return 0;
+                }
+                var report = Evaluator.evaluateDiscovery(catalog, plays, cutoff, limit);
                 if (jsonReport) {
                     printJsonEvaluation(report.rankings(), limit, report, cutoff, out);
                     return 0;

@@ -189,7 +189,13 @@ Log weighting uses `log(1 + plays)` to soften the influence of repeated plays. A
 
 **HitRate@K** is the fraction of eligible listeners whose hidden track appears in their top K. **MRR@K** averages the reciprocal of its rank, counting a miss as zero. This split measures recovery of a known interest.
 
-To evaluate the next new track each listener discovers, use a UTF-8 TSV with one play per row and columns `user_id`, `track_id`, and `played_at`. Both timestamps and the cutoff take an explicit UTC offset.
+To evaluate the next new track each listener discovers, use a UTF-8 TSV with one play per row and columns `user_id`, `track_id`, and `played_at`. Both timestamps and the cutoff take an explicit UTC offset. Check the event file against the catalog before choosing a cutoff:
+
+```sh
+java -jar build/music-recommender.jar validate --events examples/chronological-plays.tsv
+```
+
+The shipped example reports 14 tracks and 6 play events. Add `--tracks FILE` for a different catalog. To score the example at the start of 2026:
 
 ```sh
 java -jar build/music-recommender.jar evaluate --events examples/chronological-plays.tsv --cutoff 2026-01-01T00:00:00Z --limit 3

@@ -13,7 +13,26 @@ def validate(*args):
 
 demo = validate()
 assert demo.returncode == 0 and demo.stdout.strip() == "Valid dataset: 14 tracks, 24 listening rows."
+events_demo = validate("--events", "examples/chronological-plays.tsv")
+assert events_demo.returncode == 0 and events_demo.stdout.strip() == "Valid event dataset (tracks=14, events=6)."
 with tempfile.TemporaryDirectory() as directory:
+    catalog = Path(directory) / "catalog.tsv"
+    events = Path(directory) / "events.tsv"
+    catalog.write_text("id\ttitle\tartist\tgenre\nx\tTitle\tArtist\tGenre\n")
+    header = "user_id\ttrack_id\tplayed_at\n"
+    events.write_text(header + "maya\tx\t2026-01-01T00:00:00Z\n")
+    valid = validate("--tracks", catalog, "--events", events)
+    assert valid.returncode == 0 and valid.stdout.strip() == "Valid event dataset (tracks=1, events=1)."
+    for row, diagnostic in [("maya\tmissing\t2026-01-01T00:00:00Z", "Unknown track ID"),
+                            ("maya\tx\tyesterday", "ISO-8601")]:
+        events.write_text(header + row + "\n")
+        invalid = validate("--tracks", catalog, "--events", events)
+        assert invalid.returncode == 1 and not invalid.stdout
+        assert f"{events}:2:" in invalid.stderr and diagnostic in invalid.stderr
+    for option, value in [("--listens", "missing"), ("--feedback", "missing"), ("--cutoff", "2026-01-01T00:00:00Z")]:
+        conflict = validate("--events", "missing-events", option, value)
+        assert conflict.returncode == 2 and not conflict.stdout and option in conflict.stderr
+
     history = Path(directory) / "history.tsv"
     feedback = Path(directory) / "feedback.tsv"
     history.write_text("user_id\ttrack_id\tplays\nmaya\tmissing\t1\n")
