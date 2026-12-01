@@ -221,16 +221,18 @@ public final class Recommender {
         Map<String, Double> history = listeners.getOrDefault(userId, Map.of());
         if (seeds.isEmpty()) return history;
 
-        Map<String, Double> profile = new TreeMap<>(history);
+        Map<String, Double> profile = null;
         // Put the one-play weight on the same scale as the normalized history.
         double seedWeight = Math.log1p(1) / profileNorms.getOrDefault(userId, 1.0);
         for (String id : seeds) {
             if (id == null || !catalog.containsKey(id)) {
                 throw new IllegalArgumentException("Unknown seed track ID '" + id + "'");
             }
+            if (history.containsKey(id)) continue;
+            if (profile == null) profile = new TreeMap<>(history);
             profile.putIfAbsent(id, seedWeight);
         }
-        if (profile.size() == history.size()) return history;
+        if (profile == null) return history;
         double norm = Math.sqrt(profile.values().stream().mapToDouble(w -> w * w).sum());
         profile.replaceAll((id, weight) -> weight / norm);
         return profile;

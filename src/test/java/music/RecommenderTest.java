@@ -41,22 +41,29 @@ public final class RecommenderTest {
         equal("Shares an artist with Night Train", seeded.get(1).reason());
         equal("Popular across listening history", seeded.get(2).reason());
         equal(seeded, engine.recommend("new", 4, 4, Set.of(), List.of("seed", "seed")));
+        var originalFan = engine.recommend("fan", 4);
         var returning = engine.recommend("fan", 4, 4, Set.of(), List.of("hit", "seed"));
         // Seven stored plays contribute three times the log-weight of the single seed play.
         close(0.25 / 4, returning.get(0).score());
         equal(List.of("genre", "artist"), ids(returning));
+        equal(returning, engine.recommend("fan", 4, 4, Set.of(), List.of("hit", "seed", "hit", "seed")));
         equal(original, engine.recommend("new", 4));
         try {
-            engine.recommend("fan", 4, 4, Set.of(), List.of("missing"));
+            engine.recommend("fan", 4, 4, Set.of(), List.of("hit", "missing"));
             throw new AssertionError("Accepted an unknown seed");
         } catch (IllegalArgumentException expected) {
             equal(true, expected.getMessage().contains("missing"));
         }
+        equal(originalFan, engine.recommend("fan", 4));
     }
 
     private static void explainsPeerFavorites() {
         var engine = model(List.of(SEED, PEER, HIT), List.of(new Listening("neighbor", "seed", 3),
                 new Listening("neighbor", "peer", 3), new Listening("returning", "seed", 1)));
+        var baseline = engine.recommend("returning", 1).get(0);
+        var heardOnly = engine.recommend("returning", 1, 1, Set.of(), List.of("seed", "seed")).get(0);
+        equal(new Recommender.Recommendation(baseline.track(), baseline.score(),
+                "Played by listeners who also played Night Train"), heardOnly);
         var fresh = engine.recommend("new", 1, 1, Set.of(), List.of("seed")).get(0);
         equal("peer", fresh.track().id());
         equal("Played by listeners who also played Night Train", fresh.reason());
