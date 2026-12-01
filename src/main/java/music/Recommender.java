@@ -244,10 +244,8 @@ public final class Recommender {
                 continue;
             }
             Map<String, Double> neighbor = entry.getValue();
-            double similarity = 0;
-            for (var play : neighbor.entrySet()) {
-                similarity += play.getValue() * heard.getOrDefault(play.getKey(), ZERO_SCORE);
-            }
+            double similarity = heard.size() < neighbor.size()
+                    ? dotProduct(heard, neighbor) : dotProduct(neighbor, heard);
             if (similarity > 0) {
                 similaritySum += similarity;
                 for (var play : neighbor.entrySet()) {
@@ -259,6 +257,15 @@ public final class Recommender {
         double denominator = Math.max(1.0, similaritySum);
         support.replaceAll((id, sum) -> sum / denominator);
         return support;
+    }
+
+    private static double dotProduct(Map<String, Double> smaller, Map<String, Double> larger) {
+        // Both profiles iterate in track ID order, so shared terms keep the same summation order.
+        double sum = 0;
+        for (var play : smaller.entrySet()) {
+            sum += play.getValue() * larger.getOrDefault(play.getKey(), ZERO_SCORE);
+        }
+        return sum;
     }
 
     private static String strongestReason(Track track, double peer, double genre, double artist, double popular,
