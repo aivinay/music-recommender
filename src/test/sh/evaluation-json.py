@@ -1,7 +1,9 @@
 """Check the packaged evaluation CLI against the shipped examples."""
 import json
+from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 command = [sys.argv[1], "-jar", sys.argv[2], "evaluate", "--format", "json"]
 events = ["--events", "examples/chronological-plays.tsv", "--cutoff"]
@@ -34,3 +36,29 @@ assert empty["eligibleListeners"] == 0
 assert empty["personalized"] == empty["popularity"] == {"hitRate": None, "mrr": None}
 invalid = subprocess.run(command + ["--format", "xml"], capture_output=True)
 assert invalid.returncode == 2 and invalid.stderr and not invalid.stdout
+
+# A future play can arrive before the training row that disqualifies it as a discovery.
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory) / "unordered.tsv"
+    cutoff = "2026-01-01T00:00:00Z"
+    rows = [
+        "maya\tt01\t2026-01-01T00:00:00Z",
+        "maya\tt14\t2026-01-01T00:00:00Z",
+        "maya\tt03\t2026-01-01T00:01:00Z",
+        "maya\tt03\t2026-01-01T00:00:00Z",
+        "lee\tt04\t2026-01-01T00:02:00Z",
+        "newcomer\tt06\t2026-01-01T00:01:00Z",
+        "lee\tt04\t2025-12-31T23:58:00Z",
+        "maya\tt01\t2025-12-31T23:59:00Z",
+        "maya\tt01\t2025-12-31T23:59:00Z",
+    ]
+    args = ["--events", str(path), "--cutoff", cutoff]
+    for order in (rows, reversed(rows)):
+        path.write_text("user_id\ttrack_id\tplayed_at\n" + "\n".join(order) + "\n")
+        assert report(*args) == chronological
+
+    with path.open("a") as stream:
+        stream.write("maya\tt01\tinvalid-time\n")
+    failed = subprocess.run(command + args, capture_output=True, text=True)
+    assert failed.returncode == 1 and not failed.stdout
+    assert f"{path}:{len(rows) + 2}:" in failed.stderr and "invalid-time" in failed.stderr
