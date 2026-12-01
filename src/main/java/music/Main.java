@@ -180,7 +180,7 @@ public final class Main {
                 var catalog = MusicData.loadCatalog(tracks);
                 var plays = MusicData.loadEvents(events, catalog);
                 if (validate) {
-                    out.printf(Locale.ROOT, "Valid event dataset (tracks=%d, events=%d).%n", catalog.size(), plays.size());
+                    printEventSummary(out, catalog.size(), plays);
                     return 0;
                 }
                 var report = Evaluator.evaluateDiscovery(catalog, plays, cutoff, limit);
@@ -243,6 +243,22 @@ public final class Main {
             err.println("Could not read music data: " + e.getMessage());
             return 1;
         }
+    }
+
+    private static void printEventSummary(PrintStream out, int tracks, List<MusicData.PlayEvent> plays) {
+        out.printf(Locale.ROOT, "Valid event dataset (tracks=%d, events=%d).%n", tracks, plays.size());
+        if (plays.isEmpty()) {
+            out.println("UTC event range: empty");
+            return;
+        }
+        Instant earliest = plays.get(0).playedAt();
+        Instant latest = earliest;
+        for (var play : plays) {
+            Instant instant = play.playedAt();
+            if (instant.isBefore(earliest)) earliest = instant;
+            if (instant.isAfter(latest)) latest = instant;
+        }
+        out.printf("UTC event range: %s to %s%n", earliest, latest);
     }
 
     private static int parsePositive(String option, String value) {

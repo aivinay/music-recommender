@@ -14,7 +14,10 @@ def validate(*args):
 demo = validate()
 assert demo.returncode == 0 and demo.stdout.strip() == "Valid dataset: 14 tracks, 24 listening rows."
 events_demo = validate("--events", "examples/chronological-plays.tsv")
-assert events_demo.returncode == 0 and events_demo.stdout.strip() == "Valid event dataset (tracks=14, events=6)."
+assert events_demo.returncode == 0 and events_demo.stdout.splitlines() == [
+    "Valid event dataset (tracks=14, events=6).",
+    "UTC event range: 2025-12-31T23:58:00Z to 2026-01-01T00:02:00Z",
+]
 with tempfile.TemporaryDirectory() as directory:
     catalog = Path(directory) / "catalog.tsv"
     events = Path(directory) / "events.tsv"
@@ -22,7 +25,19 @@ with tempfile.TemporaryDirectory() as directory:
     header = "user_id\ttrack_id\tplayed_at\n"
     events.write_text(header + "maya\tx\t2026-01-01T00:00:00Z\n")
     valid = validate("--tracks", catalog, "--events", events)
-    assert valid.returncode == 0 and valid.stdout.strip() == "Valid event dataset (tracks=1, events=1)."
+    assert valid.returncode == 0 and valid.stdout.splitlines() == [
+        "Valid event dataset (tracks=1, events=1).",
+        "UTC event range: 2026-01-01T00:00:00Z to 2026-01-01T00:00:00Z",
+    ]
+    events.write_text(header + "maya\tx\t2025-12-31T20:00:00-05:00\nmaya\tx\t2026-01-01T02:00:00+03:00\n")
+    mixed = validate("--tracks", catalog, "--events", events)
+    assert mixed.returncode == 0 and mixed.stdout.splitlines()[-1] == (
+        "UTC event range: 2025-12-31T23:00:00Z to 2026-01-01T01:00:00Z")
+    events.write_text(header)
+    empty = validate("--tracks", catalog, "--events", events)
+    assert empty.returncode == 0 and empty.stdout.splitlines() == [
+        "Valid event dataset (tracks=1, events=0).", "UTC event range: empty",
+    ]
     for row, diagnostic in [("maya\tmissing\t2026-01-01T00:00:00Z", "Unknown track ID"),
                             ("maya\tx\tyesterday", "ISO-8601")]:
         events.write_text(header + row + "\n")

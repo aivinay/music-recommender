@@ -195,7 +195,7 @@ To evaluate the next new track each listener discovers, use a UTF-8 TSV with one
 java -jar build/music-recommender.jar validate --events examples/chronological-plays.tsv
 ```
 
-The shipped example reports 14 tracks and 6 play events. Add `--tracks FILE` for a different catalog. To score the example at the start of 2026:
+The shipped example reports 14 tracks and 6 play events spanning `2025-12-31T23:58:00Z` through `2026-01-01T00:02:00Z`. Choose a cutoff after the earliest play and at or before the latest to have data on both sides of the split. A header-only file reports an empty UTC range. Add `--tracks FILE` for a different catalog. To score the example at the start of 2026:
 
 ```sh
 java -jar build/music-recommender.jar evaluate --events examples/chronological-plays.tsv --cutoff 2026-01-01T00:00:00Z --limit 3
