@@ -50,6 +50,11 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
 
     private record UserTrack(String userId, String trackId) {}
 
+    @FunctionalInterface
+    private interface RowConsumer<T> {
+        void accept(T row) throws IOException;
+    }
+
     private static final class InvalidRow extends IllegalArgumentException {
         private static final long serialVersionUID = 1L;
         final boolean inCatalog;
@@ -143,7 +148,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         forEachFeedback(feedback, catalog, row -> {});
     }
 
-    private static void forEachFeedback(Path feedback, List<Track> catalog, Consumer<UserTrack> consume)
+    private static void forEachFeedback(Path feedback, List<Track> catalog, RowConsumer<UserTrack> consume)
             throws IOException {
         Set<String> trackIds = new HashSet<>();
         for (Track track : catalog) {
@@ -178,27 +183,30 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         Path lock = target.resolveSibling(target.getFileName() + ".lock");
         try (var channel = FileChannel.open(lock, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
              var held = channel.lock()) {
+            UserTrack entry = new UserTrack(user, trackId);
             boolean existing = true;
-            List<UserTrack> rows = new ArrayList<>();
+            boolean[] found = {false};
             try {
-                forEachFeedback(target, catalog, rows::add);
+                forEachFeedback(target, catalog, row -> {
+                    if (entry.equals(row)) found[0] = true;
+                });
             } catch (NoSuchFileException absent) {
                 existing = false;
             }
-            UserTrack entry = new UserTrack(user, trackId);
-            if (hidden) {
-                if (rows.contains(entry)) return;
-                rows.add(entry);
-            } else if (!rows.removeIf(entry::equals)) {
-                return;
-            }
+            if (found[0] == hidden) return;
+
             Path temp = Files.createTempFile(target.getParent(), ".feedback-", ".tmp");
             try {
                 try (var writer = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
                     writer.write("user_id\ttrack_id\n");
-                    for (UserTrack row : rows) {
-                        writer.write(row.userId() + "\t" + row.trackId() + "\n");
+                    if (existing) {
+                        forEachFeedback(target, catalog, row -> {
+                            if (!entry.equals(row)) {
+                                writer.write(row.userId() + "\t" + row.trackId() + "\n");
+                            }
+                        });
                     }
+                    if (hidden) writer.write(user + "\t" + trackId + "\n");
                 }
                 if (existing && Files.getFileStore(temp).supportsFileAttributeView(PosixFileAttributeView.class)) {
                     var original = Files.getFileAttributeView(target, PosixFileAttributeView.class).readAttributes();
@@ -230,7 +238,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         return rows;
     }
 
-    private static void forEachRow(Path path, String header, Consumer<String[]> consume) throws IOException {
+    private static void forEachRow(Path path, String header, RowConsumer<String[]> consume) throws IOException {
         String[] columns = header.split("\t");
         try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             String firstLine = reader.readLine();
