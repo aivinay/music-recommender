@@ -69,6 +69,14 @@ jobs:
           grep -E '^os\.name = .+' build-info.txt
           java -jar music-recommender.jar recommend maya --limit 1 > ranking.tsv
           test "$(cut -f1,2 ranking.tsv | sed -n '2p')" = $'1\tt03'
+      - name: Validate the downloaded demo datasets
+        run: |
+          java -jar music-recommender.jar validate --format json > server-data.json
+          jq -es 'length == 1 and (.[0] | .tracks == 14 and .listeningRows == 24)' server-data.json
+          java -jar music-recommender.jar validate --events examples/chronological-plays.tsv --format json > event-data.json
+          jq -es 'length == 1 and (.[0] |
+            .tracks == 14 and .events == 6 and
+            .earliestUtc == "2025-12-31T23:58:00Z" and .latestUtc == "2026-01-01T00:02:00Z")' event-data.json
       - name: Reproduce downloaded demo reports
         run: |
           java -jar music-recommender.jar evaluate --limit 3 --format json > aggregate.json
