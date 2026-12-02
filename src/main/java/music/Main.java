@@ -184,7 +184,7 @@ public final class Main {
                     summary.print(out, catalog.size());
                     return 0;
                 }
-                var report = Evaluator.evaluateDiscovery(catalog, MusicData.loadEvents(events, catalog), cutoff, limit);
+                var report = Evaluator.evaluateDiscoveryFile(catalog, events, cutoff, limit);
                 if (jsonReport) {
                     printJsonEvaluation(report.rankings(), limit, report, cutoff, out);
                     return 0;

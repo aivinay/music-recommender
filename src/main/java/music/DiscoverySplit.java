@@ -3,12 +3,8 @@ package music;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 
 import music.MusicData.PlayEvent;
@@ -17,34 +13,65 @@ import music.MusicData.PlayEvent;
 record DiscoverySplit(List<Listening> training, Map<String, String> targets,
                       int missingTraining, int missingDiscovery) {
     static DiscoverySplit from(List<PlayEvent> events, Instant cutoff) {
-        Map<String, Map<String, Integer>> counts = new TreeMap<>();
-        Set<String> listeners = new HashSet<>();
-        for (PlayEvent event : events) {
-            listeners.add(event.userId());
+        var builder = new Builder(cutoff);
+        events.forEach(builder::add);
+        return builder.finish();
+    }
+
+    static final class Builder {
+        private final Instant cutoff;
+        private final Map<String, Map<String, TrackHistory>> listeners = new TreeMap<>();
+
+        Builder(Instant cutoff) {
+            this.cutoff = cutoff;
+        }
+
+        void add(PlayEvent event) {
+            var history = listeners.computeIfAbsent(event.userId(), id -> new TreeMap<>())
+                    .computeIfAbsent(event.trackId(), id -> new TrackHistory());
             if (event.playedAt().isBefore(cutoff)) {
-                counts.computeIfAbsent(event.userId(), id -> new TreeMap<>())
-                        .merge(event.trackId(), 1, Integer::sum);
+                if (history.trainingPlays == Integer.MAX_VALUE) {
+                    throw new IllegalArgumentException("Training play count exceeds the supported maximum");
+                }
+                history.trainingPlays++;
+                history.firstFuture = null;
+            } else if (history.trainingPlays == 0
+                    && (history.firstFuture == null || event.playedAt().isBefore(history.firstFuture))) {
+                history.firstFuture = event.playedAt();
             }
         }
 
-        Comparator<PlayEvent> byTimeAndTrack = Comparator.comparing(PlayEvent::playedAt)
-                .thenComparing(PlayEvent::trackId);
-        Map<String, PlayEvent> firstDiscovery = new HashMap<>();
-        for (PlayEvent event : events) {
-            Map<String, Integer> heard = counts.get(event.userId());
-            if (heard != null && !heard.containsKey(event.trackId())) {
-                // A track absent from this listener's training history can only occur at or after cutoff.
-                firstDiscovery.merge(event.userId(), event,
-                        (a, b) -> byTimeAndTrack.compare(a, b) <= 0 ? a : b);
+        DiscoverySplit finish() {
+            List<Listening> training = new ArrayList<>();
+            Map<String, String> targets = new TreeMap<>();
+            int missingTraining = 0;
+            int missingDiscovery = 0;
+            for (var listener : listeners.entrySet()) {
+                boolean trained = false;
+                String target = null;
+                Instant earliest = null;
+                // Ascending track IDs break ties between discoveries at the same instant.
+                for (var track : listener.getValue().entrySet()) {
+                    TrackHistory history = track.getValue();
+                    if (history.trainingPlays > 0) {
+                        trained = true;
+                        training.add(new Listening(listener.getKey(), track.getKey(), history.trainingPlays));
+                    } else if (earliest == null || history.firstFuture.isBefore(earliest)) {
+                        earliest = history.firstFuture;
+                        target = track.getKey();
+                    }
+                }
+                if (!trained) missingTraining++;
+                else if (target == null) missingDiscovery++;
+                else targets.put(listener.getKey(), target);
             }
+            return new DiscoverySplit(List.copyOf(training), Collections.unmodifiableMap(targets),
+                    missingTraining, missingDiscovery);
         }
+    }
 
-        List<Listening> training = new ArrayList<>();
-        counts.forEach((user, tracks) -> tracks.forEach((track, plays) ->
-                training.add(new Listening(user, track, plays))));
-        Map<String, String> targets = new TreeMap<>();
-        firstDiscovery.forEach((user, event) -> targets.put(user, event.trackId()));
-        return new DiscoverySplit(List.copyOf(training), Collections.unmodifiableMap(targets),
-                listeners.size() - counts.size(), counts.size() - targets.size());
+    private static final class TrackHistory {
+        int trainingPlays;
+        Instant firstFuture;
     }
 }

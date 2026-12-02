@@ -62,3 +62,15 @@ with tempfile.TemporaryDirectory() as directory:
     failed = subprocess.run(command + args, capture_output=True, text=True)
     assert failed.returncode == 1 and not failed.stdout
     assert f"{path}:{len(rows) + 2}:" in failed.stderr and "invalid-time" in failed.stderr
+
+# Repeated rows for one listener/track pair must fit in a small heap.
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory) / "repeated.tsv"
+    with path.open("w") as stream:
+        stream.write("user_id\ttrack_id\tplayed_at\n")
+        for _ in range(40):
+            stream.write("maya\tt01\t2026-01-01T00:00:00Z\n" * 10_000)
+    small_heap = [command[0], "-Xmx32m", *command[1:], "--events", str(path),
+                  "--cutoff", "2026-01-02T00:00:00Z"]
+    repeated = json.loads(subprocess.check_output(small_heap))
+    assert (repeated["eligibleListeners"], repeated["missingTraining"], repeated["missingDiscovery"]) == (0, 0, 1)

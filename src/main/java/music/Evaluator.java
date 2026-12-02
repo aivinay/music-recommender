@@ -1,5 +1,7 @@
 package music;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -30,7 +32,18 @@ public final class Evaluator {
                 throw new IllegalArgumentException("Unknown track ID '" + event.trackId() + "'");
             }
         }
-        DiscoverySplit split = DiscoverySplit.from(events, cutoff);
+        return scoreDiscovery(tracks, DiscoverySplit.from(events, cutoff), limit);
+    }
+
+    static DiscoveryReport evaluateDiscoveryFile(List<Track> tracks, Path events, Instant cutoff, int limit)
+            throws IOException {
+        requirePositiveLimit(limit);
+        var builder = new DiscoverySplit.Builder(cutoff);
+        MusicData.forEachEvent(events, tracks, builder::add);
+        return scoreDiscovery(tracks, builder.finish(), limit);
+    }
+
+    private static DiscoveryReport scoreDiscovery(List<Track> tracks, DiscoverySplit split, int limit) {
         Report rankings = score(new MusicData(tracks, split.training()), split.targets(), limit);
         return new DiscoveryReport(rankings, split.missingTraining(), split.missingDiscovery());
     }
