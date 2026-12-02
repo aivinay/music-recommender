@@ -80,5 +80,26 @@ with tempfile.TemporaryDirectory() as directory:
         assert f"{path}:2:" in invalid.stderr and "missing" in invalid.stderr
         assert path.read_bytes() == original
 
+    feedback.write_text("user_id\ttrack_id\n" + "new\tt01\n" * 400_000)
+    def with_feedback(*args):
+        return subprocess.run([sys.argv[1], "-Xmx32m", "-jar", sys.argv[2], *args, "--feedback", feedback],
+                              capture_output=True, text=True, timeout=30)
+
+    result = with_feedback("validate", "--format", "json")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {"tracks": 14, "listeningRows": 24}
+    for listener in ["new", "other"]:
+        result = with_feedback("recommend", listener, "--limit", "14")
+        assert result.returncode == 0, result.stderr
+        ids = [line.split("\t")[1] for line in result.stdout.splitlines()[1:]]
+        assert len(ids) == (13 if listener == "new" else 14)
+        assert ("t01" in ids) == (listener == "other")
+
+    with feedback.open("a") as file:
+        file.write("other\tmissing\n")
+    result = with_feedback("recommend", "new")
+    assert result.returncode == 1 and not result.stdout
+    assert f"{feedback}:400002:" in result.stderr and "Unknown track ID" in result.stderr
+
 for args in [("--port", "0"), ("--limit", "1"), ("--tracks", "one", "--tracks", "two")]:
     assert validate(*args).returncode == 2

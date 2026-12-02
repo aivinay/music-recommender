@@ -201,16 +201,16 @@ public final class Main {
             }
 
             MusicData data = MusicData.load(tracks, listens == null ? Path.of("examples", "listens.tsv") : listens);
-            if (validate || args[0].equals("serve")) {
+            if (validate) {
+                if (feedback != null) MusicData.validateFeedback(feedback, data.tracks());
+                String format = jsonReport ? "{\"tracks\":%d,\"listeningRows\":%d}%n"
+                        : "Valid dataset: %d tracks, %d listening rows.%n";
+                out.printf(Locale.ROOT, format, data.tracks().size(), data.history().size());
+                return 0;
+            }
+            if (args[0].equals("serve")) {
                 Map<String, Set<String>> hidden = feedback == null ? Map.of()
                         : MusicData.loadHiddenTracksByListener(feedback, data.tracks());
-                if (validate) {
-                    String format = jsonReport ? "{\"tracks\":%d,\"listeningRows\":%d}%n"
-                            : "Valid dataset: %d tracks, %d listening rows.%n";
-                    out.printf(Locale.ROOT, format,
-                            data.tracks().size(), data.history().size());
-                    return 0;
-                }
                 try {
                     var server = RecommendationServer.start(new Recommender(data), port, limit, hidden);
                     out.println("Listening on http://127.0.0.1:" + server.port());

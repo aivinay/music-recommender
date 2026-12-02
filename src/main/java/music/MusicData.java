@@ -122,33 +122,38 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     /** Reads hidden tracks for one listener from a shared feedback table. */
     static Set<String> loadHiddenTracks(Path feedback, String userId, List<Track> catalog) throws IOException {
         Set<String> hidden = new HashSet<>();
-        for (UserTrack row : readFeedback(feedback, catalog)) {
+        forEachFeedback(feedback, catalog, row -> {
             if (row.userId().equals(userId)) {
                 hidden.add(row.trackId());
             }
-        }
+        });
         return hidden;
     }
 
     static Map<String, Set<String>> loadHiddenTracksByListener(Path feedback, List<Track> catalog) throws IOException {
         Map<String, Set<String>> hidden = new HashMap<>();
-        for (UserTrack row : readFeedback(feedback, catalog)) {
+        forEachFeedback(feedback, catalog, row -> {
             hidden.computeIfAbsent(row.userId(), id -> new HashSet<>()).add(row.trackId());
-        }
+        });
         hidden.replaceAll((id, tracks) -> Set.copyOf(tracks));
         return Map.copyOf(hidden);
     }
 
-    private static List<UserTrack> readFeedback(Path feedback, List<Track> catalog) throws IOException {
+    static void validateFeedback(Path feedback, List<Track> catalog) throws IOException {
+        forEachFeedback(feedback, catalog, row -> {});
+    }
+
+    private static void forEachFeedback(Path feedback, List<Track> catalog, Consumer<UserTrack> consume)
+            throws IOException {
         Set<String> trackIds = new HashSet<>();
         for (Track track : catalog) {
             trackIds.add(track.id());
         }
-        return readTable(feedback, "user_id\ttrack_id", fields -> {
+        forEachRow(feedback, "user_id\ttrack_id", fields -> {
             if (!trackIds.contains(fields[1])) {
                 throw new IllegalArgumentException("Unknown track ID '" + fields[1] + "'");
             }
-            return new UserTrack(fields[0], fields[1]);
+            consume.accept(new UserTrack(fields[0], fields[1]));
         });
     }
 
@@ -174,12 +179,11 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         try (var channel = FileChannel.open(lock, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
              var held = channel.lock()) {
             boolean existing = true;
-            List<UserTrack> rows;
+            List<UserTrack> rows = new ArrayList<>();
             try {
-                rows = readFeedback(target, catalog);
+                forEachFeedback(target, catalog, rows::add);
             } catch (NoSuchFileException absent) {
                 existing = false;
-                rows = new ArrayList<>();
             }
             UserTrack entry = new UserTrack(user, trackId);
             if (hidden) {
