@@ -34,7 +34,7 @@ public final class Main {
               --listens FILE    Listening history (default examples/listens.tsv)
               --feedback FILE   Listener feedback for validate, serve, recommend, hide, and unhide
               --events FILE     Timestamped plays for chronological evaluation
-              --format FORMAT   Evaluation output: text (default) or json
+              --format FORMAT   Evaluation or validation output: text (default) or json
               --cutoff TIME     Evaluation boundary with UTC offset (requires --events)
               --version         Print the packaged source revision and exit
               --help            Show usage
@@ -110,7 +110,7 @@ public final class Main {
                 if (feedbackTrack != null && !option.equals("--tracks") && !option.equals("--feedback")) {
                     throw new IllegalArgumentException("Unsupported " + args[0] + " option: " + option);
                 }
-                if (validate && !Set.of("--tracks", "--listens", "--feedback", "--events").contains(option)) {
+                if (validate && !Set.of("--tracks", "--listens", "--feedback", "--events", "--format").contains(option)) {
                     throw new IllegalArgumentException("Unsupported validate option: " + option);
                 }
                 switch (option) {
@@ -121,7 +121,7 @@ public final class Main {
                         feedback = Path.of(value);
                     }
                     case "--format" -> {
-                        if (!args[0].equals("evaluate")) throw new IllegalArgumentException("--format requires evaluate");
+                        if (!validate && !args[0].equals("evaluate")) throw new IllegalArgumentException("--format requires evaluate or validate");
                         jsonReport = switch (value) {
                             case "json" -> true;
                             case "text" -> false;
@@ -181,7 +181,7 @@ public final class Main {
                 if (validate) {
                     var summary = new EventSummary();
                     MusicData.forEachEvent(events, catalog, summary::add);
-                    summary.print(out, catalog.size());
+                    summary.print(out, catalog.size(), jsonReport);
                     return 0;
                 }
                 var report = Evaluator.evaluateDiscoveryFile(catalog, events, cutoff, limit);
@@ -205,7 +205,9 @@ public final class Main {
                 Map<String, Set<String>> hidden = feedback == null ? Map.of()
                         : MusicData.loadHiddenTracksByListener(feedback, data.tracks());
                 if (validate) {
-                    out.printf(Locale.ROOT, "Valid dataset: %d tracks, %d listening rows.%n",
+                    String format = jsonReport ? "{\"tracks\":%d,\"listeningRows\":%d}%n"
+                            : "Valid dataset: %d tracks, %d listening rows.%n";
+                    out.printf(Locale.ROOT, format,
                             data.tracks().size(), data.history().size());
                     return 0;
                 }
@@ -258,7 +260,13 @@ public final class Main {
             count++;
         }
 
-        void print(PrintStream out, int tracks) {
+        void print(PrintStream out, int tracks, boolean json) {
+            if (json) {
+                out.printf(Locale.ROOT, "{\"tracks\":%d,\"events\":%d,\"earliestUtc\":%s,\"latestUtc\":%s}%n",
+                        tracks, count, count == 0 ? "null" : "\"" + earliest + "\"",
+                        count == 0 ? "null" : "\"" + latest + "\"");
+                return;
+            }
             out.printf(Locale.ROOT, "Valid event dataset (tracks=%d, events=%d).%n", tracks, count);
             if (count == 0) out.println("UTC event range: empty");
             else out.printf("UTC event range: %s to %s%n", earliest, latest);

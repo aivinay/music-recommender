@@ -65,7 +65,7 @@ Before deployment, check the catalog, history, and optional feedback file with t
 java -jar build/music-recommender.jar validate --tracks examples/tracks.tsv --listens examples/listens.tsv
 ```
 
-Add `--feedback FILE` if the deployment uses feedback. Validation exits after reporting the dataset counts or a file error.
+Add `--feedback FILE` if the deployment uses feedback. For automated preflight checks, add `--format json`. The example returns `{"tracks":14,"listeningRows":24}`. The default is `--format text`. A file error goes to stderr and leaves stdout empty.
 
 From the repository root, start the server with the example dataset. Port `0` lets the operating system choose an available loopback port.
 
@@ -194,6 +194,8 @@ To evaluate the next new track each listener discovers, use a UTF-8 TSV with one
 ```sh
 java -jar build/music-recommender.jar validate --events examples/chronological-plays.tsv
 ```
+
+With `--format json`, the event summary is `{"tracks":14,"events":6,"earliestUtc":"2025-12-31T23:58:00Z","latestUtc":"2026-01-01T00:02:00Z"}`. Both timestamps are `null` for a header-only file.
 
 The shipped example reports 14 tracks and 6 play events spanning `2025-12-31T23:58:00Z` through `2026-01-01T00:02:00Z`. Choose a cutoff after the earliest play and at or before the latest to have data on both sides of the split. A header-only file reports an empty UTC range. Add `--tracks FILE` for a different catalog. To score the example at the start of 2026:
 

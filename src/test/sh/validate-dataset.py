@@ -1,5 +1,6 @@
 """Run dataset preflight through the packaged CLI."""
 from pathlib import Path
+import json
 import subprocess
 import sys
 import tempfile
@@ -11,7 +12,15 @@ def validate(*args):
     return subprocess.run(command + list(args), capture_output=True, text=True, timeout=10)
 
 
+def summary(*args):
+    result = validate(*args, "--format", "json")
+    assert result.returncode == 0 and not result.stderr, result.stderr
+    return json.loads(result.stdout)
+
+
 demo = validate()
+assert validate("--format", "text").stdout == demo.stdout
+assert summary() == {"tracks": 14, "listeningRows": 24}
 assert demo.returncode == 0 and demo.stdout.strip() == "Valid dataset: 14 tracks, 24 listening rows."
 events_demo = validate("--events", "examples/chronological-plays.tsv")
 assert events_demo.returncode == 0 and events_demo.stdout.splitlines() == [
@@ -33,7 +42,13 @@ with tempfile.TemporaryDirectory() as directory:
     mixed = validate("--tracks", catalog, "--events", events)
     assert mixed.returncode == 0 and mixed.stdout.splitlines()[-1] == (
         "UTC event range: 2025-12-31T23:00:00Z to 2026-01-01T01:00:00Z")
+    assert summary("--tracks", catalog, "--events", events) == {
+        "tracks": 1, "events": 2, "earliestUtc": "2025-12-31T23:00:00Z", "latestUtc": "2026-01-01T01:00:00Z",
+    }
     events.write_text(header)
+    assert summary("--tracks", catalog, "--events", events) == {
+        "tracks": 1, "events": 0, "earliestUtc": None, "latestUtc": None,
+    }
     empty = validate("--tracks", catalog, "--events", events)
     assert empty.returncode == 0 and empty.stdout.splitlines() == [
         "Valid event dataset (tracks=1, events=0).", "UTC event range: empty",
@@ -45,7 +60,7 @@ with tempfile.TemporaryDirectory() as directory:
         assert invalid.returncode == 1 and not invalid.stdout
         assert f"{events}:2:" in invalid.stderr and diagnostic in invalid.stderr
     events.write_text(header + "maya\tx\t2026-01-01T00:00:00Z\n" * 1000 + "maya\tx\tyesterday\n")
-    late = validate("--tracks", catalog, "--events", events)
+    late = validate("--tracks", catalog, "--events", events, "--format", "json")
     assert late.returncode == 1 and not late.stdout
     assert f"{events}:1002:" in late.stderr and "ISO-8601" in late.stderr
     for option, value in [("--listens", "missing"), ("--feedback", "missing"), ("--cutoff", "2026-01-01T00:00:00Z")]:
