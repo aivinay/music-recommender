@@ -28,23 +28,28 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     public MusicData {
         tracks = List.copyOf(tracks);
         history = List.copyOf(history);
-        Set<String> trackIds = new HashSet<>();
-        for (int i = 0; i < tracks.size(); i++) {
-            String id = tracks.get(i).id();
-            if (!trackIds.add(id)) {
-                throw new InvalidRow(true, i, "Duplicate track ID '" + id + "'");
+        Set<String> trackIds = catalogIds(tracks);
+        Set<UserTrack> seen = new HashSet<>();
+        for (Listening row : history) validateHistoryRow(row, trackIds, seen);
+    }
+
+    private static Set<String> catalogIds(List<Track> tracks) {
+        Set<String> ids = new HashSet<>();
+        for (Track track : tracks) {
+            if (!ids.add(track.id())) {
+                throw new IllegalArgumentException("Duplicate track ID '" + track.id() + "'");
             }
         }
-        Set<UserTrack> seen = new HashSet<>();
-        for (int i = 0; i < history.size(); i++) {
-            Listening row = history.get(i);
-            if (!trackIds.contains(row.trackId())) {
-                throw new InvalidRow(false, i, "Unknown track ID '" + row.trackId() + "'");
-            }
-            if (!seen.add(new UserTrack(row.userId(), row.trackId()))) {
-                throw new InvalidRow(false, i, "Duplicate history for user '" + row.userId()
-                        + "' and track '" + row.trackId() + "'");
-            }
+        return ids;
+    }
+
+    private static void validateHistoryRow(Listening row, Set<String> trackIds, Set<UserTrack> seen) {
+        if (!trackIds.contains(row.trackId())) {
+            throw new IllegalArgumentException("Unknown track ID '" + row.trackId() + "'");
+        }
+        if (!seen.add(new UserTrack(row.userId(), row.trackId()))) {
+            throw new IllegalArgumentException("Duplicate history for user '" + row.userId()
+                    + "' and track '" + row.trackId() + "'");
         }
     }
 
@@ -53,18 +58,6 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     @FunctionalInterface
     private interface RowConsumer<T> {
         void accept(T row) throws IOException;
-    }
-
-    private static final class InvalidRow extends IllegalArgumentException {
-        private static final long serialVersionUID = 1L;
-        final boolean inCatalog;
-        final int line;
-
-        InvalidRow(boolean inCatalog, int index, String message) {
-            super(message);
-            this.inCatalog = inCatalog;
-            this.line = index + 2; // The first line contains the table header.
-        }
     }
 
     static List<Track> loadCatalog(Path catalog) throws IOException {
@@ -80,14 +73,18 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
 
     public static MusicData load(Path catalog, Path history) throws IOException {
         List<Track> tracks = loadCatalog(catalog);
-        List<Listening> events = readTable(history, "user_id\ttrack_id\tplays",
-                fields -> new Listening(fields[0], fields[1], parsePlays(fields[2])));
-        try {
-            return new MusicData(tracks, events);
-        } catch (InvalidRow error) {
-            Path file = error.inCatalog ? catalog : history;
-            throw new IOException(file + ":" + error.line + ": " + error.getMessage(), error);
-        }
+        List<Listening> rows = loadHistory(history, tracks);
+        return new MusicData(tracks, rows);
+    }
+
+    private static List<Listening> loadHistory(Path history, List<Track> catalog) throws IOException {
+        Set<String> trackIds = catalogIds(catalog);
+        Set<UserTrack> seen = new HashSet<>();
+        return readTable(history, "user_id\ttrack_id\tplays", fields -> {
+            Listening row = new Listening(fields[0], fields[1], parsePlays(fields[2]));
+            validateHistoryRow(row, trackIds, seen);
+            return row;
+        });
     }
 
     /** One play in a chronological evaluation, with the supplied offset resolved to UTC. */

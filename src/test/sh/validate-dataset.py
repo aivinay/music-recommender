@@ -68,6 +68,15 @@ with tempfile.TemporaryDirectory() as directory:
         assert conflict.returncode == 2 and not conflict.stdout and option in conflict.stderr
 
     history = Path(directory) / "history.tsv"
+    for rows, line, diagnostic in [
+        ("new\tunknown\t1\n", 2, "Unknown track ID 'unknown'"),
+        ("new\tt01\t1\nnew\tt01\t2\n", 3, "Duplicate history for user 'new' and track 't01'"),
+    ]:
+        history.write_text("user_id\ttrack_id\tplays\n" + rows + "new\tt02\tbad\n")
+        invalid = validate("--listens", history, "--format", "json")
+        assert invalid.returncode == 1 and not invalid.stdout
+        assert f"{history}:{line}: {diagnostic}" in invalid.stderr, invalid.stderr
+
     feedback = Path(directory) / "feedback.tsv"
     history.write_text("user_id\ttrack_id\tplays\nmaya\tmissing\t1\n")
     feedback.write_text("user_id\ttrack_id\nmaya\tt01\n")
