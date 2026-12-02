@@ -93,7 +93,7 @@ curl -fsS "${base_url}/recommendations?user=maya&limit=1"
 {"recommendations":[{"id":"t03","title":"Last Train in Violet","artist":"Copper Meridian","genre":"Breakbeat","score":0.5058485492490495,"explanation":"Matches a genre you play: Breakbeat"}]}
 ```
 
-After startup, `curl -fsS "${base_url}/ready"` returns `{"status":"ready"}` when the model is loaded and the HTTP service is accepting requests. For a headers-only probe, run `curl --fail --head "${base_url}/ready"` and check for HTTP 200.
+After startup, `curl -fsS "${base_url}/ready"` returns `{"status":"ready"}` when the model is loaded and the HTTP service is accepting requests. For a headers-only probe, run `curl --fail --head "${base_url}/ready"` and check for HTTP 200. Both readiness methods and the metrics endpoint send `Cache-Control: no-store` so each probe or scrape reaches the running process.
 
 The `music_catalog_tracks` and `music_listening_rows` gauges report the number of catalog tracks and aggregated listening rows in the running snapshot. A listener who played one track ten times contributes one listening row.
 

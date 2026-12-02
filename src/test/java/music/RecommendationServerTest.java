@@ -75,6 +75,7 @@ public final class RecommendationServerTest {
     private static void assertMetrics(HttpClient client, int port, int ok, int rejected, int tracks, int rows) throws Exception {
         var uri = URI.create("http://127.0.0.1:" + port + "/metrics");
         var response = client.send(HttpRequest.newBuilder(uri).build(), HttpResponse.BodyHandlers.ofString());
+        assertNoStore(response);
         String expected = "# TYPE music_recommendation_requests_total counter\n"
                 + "music_recommendation_requests_total{status=\"200\"} " + ok + "\n"
                 + "music_recommendation_requests_total{status=\"400\"} " + rejected + "\n";
@@ -91,11 +92,13 @@ public final class RecommendationServerTest {
         var uri = URI.create("http://127.0.0.1:" + port + "/ready");
         var body = HttpResponse.BodyHandlers.ofString();
         var ready = client.send(HttpRequest.newBuilder(uri).build(), body);
+        assertNoStore(ready);
         if (ready.statusCode() != 200 || !ready.body().equals("{\"status\":\"ready\"}")
                 || !ready.headers().firstValue("Content-Type").orElse("").startsWith("application/json")) {
             throw new AssertionError("Unexpected readiness response: " + ready + " " + ready.body());
         }
         var head = client.send(HttpRequest.newBuilder(uri).method("HEAD", HttpRequest.BodyPublishers.noBody()).build(), body);
+        assertNoStore(head);
         if (head.statusCode() != 200 || !head.body().isEmpty()
                 || !head.headers().firstValue("Content-Type").equals(ready.headers().firstValue("Content-Type"))
                 || !head.headers().firstValue("Content-Length").equals(ready.headers().firstValue("Content-Length"))) {
