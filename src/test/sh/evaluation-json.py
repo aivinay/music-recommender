@@ -5,7 +5,8 @@ import subprocess
 import sys
 import tempfile
 
-command = [sys.argv[1], "-jar", sys.argv[2], "evaluate", "--format", "json"]
+evaluate = [sys.argv[1], "-jar", sys.argv[2], "evaluate"]
+command = evaluate + ["--format", "json"]
 events = ["--events", "examples/chronological-plays.tsv", "--cutoff"]
 
 
@@ -14,10 +15,25 @@ def report(*args):
 
 
 assert report() == {
-    "mode": "aggregate", "limit": 3, "eligibleListeners": 6,
+    "mode": "aggregate", "limit": 3, "eligibleListeners": 6, "insufficientHistory": 0,
     "personalized": {"hitRate": 0.5, "mrr": 0.25},
     "popularity": {"hitRate": 4/6, "mrr": 7/12},
 }
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory) / "history.tsv"
+    for rows, eligible, skipped in [
+        ("solo\tt01\t9\nregular\tt01\t1\nregular\tt02\t1\n", 1, 1),
+        ("solo\tt01\t9\nother\tt01\t3\n", 0, 2),
+        ("", 0, 0),
+    ]:
+        path.write_text("user_id\ttrack_id\tplays\n" + rows)
+        aggregate = report("--listens", str(path))
+        assert (aggregate["eligibleListeners"], aggregate["insufficientHistory"]) == (eligible, skipped)
+        if eligible == 0:
+            assert aggregate["personalized"] == aggregate["popularity"] == {"hitRate": None, "mrr": None}
+        text = subprocess.check_output(evaluate + ["--listens", str(path)], text=True)
+        assert f"Skipped with insufficient history: {skipped}" in text.splitlines()
+
 chronological = report(*events, "2026-01-01T00:00:00Z")
 assert chronological == {
     "cutoff": "2026-01-01T00:00:00Z",

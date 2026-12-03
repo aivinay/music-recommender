@@ -49,13 +49,10 @@ public final class Evaluator {
     }
 
     public static Report evaluate(MusicData data, int limit) {
-        requirePositiveLimit(limit);
-        Map<String, String> heldOut = selectHoldouts(data.history());
-        List<Listening> training = data.history().stream()
-                .filter(row -> !row.trackId().equals(heldOut.get(row.userId())))
-                .toList();
-        return score(new MusicData(data.tracks(), training), heldOut, limit);
+        return evaluateAggregate(data, limit).rankings();
     }
+
+    record AggregateReport(Report rankings, int insufficientHistory) {}
 
     private static void requirePositiveLimit(int limit) {
         if (limit < 1) {
@@ -97,9 +94,10 @@ public final class Evaluator {
                 baseline.reciprocalRanks / listeners);
     }
 
-    private static Map<String, String> selectHoldouts(List<Listening> history) {
+    static AggregateReport evaluateAggregate(MusicData data, int limit) {
+        requirePositiveLimit(limit);
         Map<String, List<String>> byUser = new HashMap<>();
-        for (Listening row : history) {
+        for (Listening row : data.history()) {
             byUser.computeIfAbsent(row.userId(), key -> new ArrayList<>()).add(row.trackId());
         }
         Map<String, String> heldOut = new TreeMap<>();
@@ -112,7 +110,12 @@ public final class Evaluator {
                 heldOut.put(user, ids.get(index));
             }
         }
-        return heldOut;
+        int insufficientHistory = byUser.size() - heldOut.size();
+        List<Listening> training = data.history().stream()
+                .filter(row -> !row.trackId().equals(heldOut.get(row.userId())))
+                .toList();
+        Report rankings = score(new MusicData(data.tracks(), training), heldOut, limit);
+        return new AggregateReport(rankings, insufficientHistory);
     }
 
     private static final class Tally {

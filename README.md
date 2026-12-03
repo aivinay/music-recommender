@@ -214,8 +214,10 @@ java -jar build/music-recommender.jar evaluate --format json --limit 3
 ```
 
 ```json
-{"mode":"aggregate","limit":3,"eligibleListeners":6,"personalized":{"hitRate":0.5,"mrr":0.25},"popularity":{"hitRate":0.6666666666666666,"mrr":0.5833333333333334}}
+{"mode":"aggregate","limit":3,"eligibleListeners":6,"insufficientHistory":0,"personalized":{"hitRate":0.5,"mrr":0.25},"popularity":{"hitRate":0.6666666666666666,"mrr":0.5833333333333334}}
 ```
+
+In aggregate mode, `insufficientHistory` counts listeners with only one distinct track, regardless of play count. Add it to `eligibleListeners` to get the number of listeners represented in the input. Only eligible listeners contribute to the ranking metrics.
 
 Adding `--format json` to the chronological example sets `mode` to `chronological` and includes integer counts `missingTraining` and `missingDiscovery`. The chronological report also records the effective `cutoff` as a UTC timestamp. For example, `2025-12-31T19:00:00-05:00` is reported as `2026-01-01T00:00:00Z`. In either mode, zero eligible listeners yields JSON `null` for each model’s hit rate and MRR. The default format is `text`.
 

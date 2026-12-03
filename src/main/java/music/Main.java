@@ -186,7 +186,9 @@ public final class Main {
                 }
                 var report = Evaluator.evaluateDiscoveryFile(catalog, events, cutoff, limit);
                 if (jsonReport) {
-                    printJsonEvaluation(report.rankings(), limit, report, cutoff, out);
+                    String fields = ",\"cutoff\":\"" + cutoff + "\",\"missingTraining\":" + report.missingTraining()
+                            + ",\"missingDiscovery\":" + report.missingDiscovery();
+                    printJsonEvaluation(report.rankings(), limit, "chronological", fields, out);
                     return 0;
                 }
                 out.println("Eligible listeners: " + report.rankings().listeners());
@@ -219,9 +221,13 @@ public final class Main {
                     return 1;
                 }
             } else if (user == null) {
-                var report = Evaluator.evaluate(data, limit);
-                if (jsonReport) printJsonEvaluation(report, limit, null, null, out);
-                else printEvaluation(report, limit, out);
+                var aggregate = Evaluator.evaluateAggregate(data, limit);
+                if (jsonReport) {
+                    printJsonEvaluation(aggregate.rankings(), limit, "aggregate",
+                            ",\"insufficientHistory\":" + aggregate.insufficientHistory(), out);
+                } else {
+                    printEvaluation(aggregate, limit, out);
+                }
             } else {
                 Set<String> hidden = feedback == null ? Set.of() : MusicData.loadHiddenTracks(feedback, user, data.tracks());
                 var picks = new Recommender(data).recommend(user, limit, maxPerArtist, hidden, seeds);
@@ -286,17 +292,13 @@ public final class Main {
     }
 
     private static void printJsonEvaluation(Evaluator.Report report, int limit,
-                                            Evaluator.DiscoveryReport discovery, Instant cutoff, PrintStream out) {
-        String mode = discovery == null ? "aggregate" : "chronological";
-        String discoveryFields = discovery == null ? "" : ",\"cutoff\":\"" + cutoff + "\""
-                + ",\"missingTraining\":" + discovery.missingTraining()
-                + ",\"missingDiscovery\":" + discovery.missingDiscovery();
+                                            String mode, String coverageFields, PrintStream out) {
         boolean measured = report.listeners() > 0;
         out.printf(Locale.ROOT, "{\"mode\":\"%s\",\"limit\":%d,\"eligibleListeners\":%d,"
                         + "\"personalized\":%s,\"popularity\":%s%s}%n",
                 mode, limit, report.listeners(),
                 jsonMetrics(measured, report.hitRate(), report.meanReciprocalRank()),
-                jsonMetrics(measured, report.popularityHitRate(), report.popularityMeanReciprocalRank()), discoveryFields);
+                jsonMetrics(measured, report.popularityHitRate(), report.popularityMeanReciprocalRank()), coverageFields);
     }
 
     private static String jsonMetrics(boolean measured, double hitRate, double mrr) {
@@ -304,7 +306,9 @@ public final class Main {
                 + ",\"mrr\":" + (measured ? Double.toString(mrr) : "null") + "}";
     }
 
-    private static void printEvaluation(Evaluator.Report report, int limit, PrintStream out) {
+    private static void printEvaluation(Evaluator.AggregateReport aggregate, int limit, PrintStream out) {
+        var report = aggregate.rankings();
+        out.println("Skipped with insufficient history: " + aggregate.insufficientHistory());
         if (report.listeners() == 0) {
             out.println("Evaluation requires a listener with at least two distinct tracks.");
             return;
