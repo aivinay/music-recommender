@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -eu
 
+expected_revision=$("$1" -jar "$2" --version)
 log=$(mktemp)
 "$1" -jar "$2" serve --port 0 >"$log" 2>&1 &
 server_pid=$!
@@ -22,9 +23,19 @@ while (( SECONDS < deadline )); do
     port=$(sed -n 's|^Listening on http://127\.0\.0\.1:\([0-9][0-9]*\)$|\1|p' "$log")
     if [[ -n "$port" ]]; then
         if response=$(curl --noproxy '*' -fs --max-time 1 "http://127.0.0.1:$port/ready"); then
-            [[ $response == '{"status":"ready"}' ]] && exit 0
-            echo "Unexpected readiness response: $response" >&2
-            exit 1
+            if [[ $response != '{"status":"ready"}' ]]; then
+                echo "Unexpected readiness response: $response" >&2
+                exit 1
+            fi
+            version=$(curl --noproxy '*' -fsS --max-time 1 "http://127.0.0.1:$port/version")
+            python3 -c '
+import json, sys
+actual = json.load(sys.stdin)["revision"]
+expected = sys.argv[1]
+if actual != expected:
+    sys.exit(f"Packaged HTTP revision {actual!r} differs from CLI revision {expected!r}")
+' "$expected_revision" <<< "$version"
+            exit 0
         fi
     fi
     sleep 0.1
