@@ -23,6 +23,7 @@ record DiscoverySplit(List<Listening> training, Map<String, String> targets,
         private final Map<String, Map<String, TrackHistory>> listeners = new TreeMap<>();
 
         Builder(Instant cutoff) {
+            if (cutoff == null) throw new IllegalArgumentException("cutoff is required");
             this.cutoff = cutoff;
         }
 

@@ -1,17 +1,20 @@
 package music;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 public final class EvaluatorTest {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         List<Track> tracks = List.of(
                 new Track("a", "A", "Another Artist", "folk"),
                 new Track("b", "B", "Another Artist", "folk"),
                 new Track("y", "Y", "Shared Artist", "jazz"),
                 new Track("z", "Z", "Shared Artist", "jazz"));
+        rejectsMissingCutoff(tracks);
         rejectsUnknownEventTracks(tracks);
         List<Listening> history = List.of(new Listening("maya", "y", 7),
                 new Listening("maya", "z", 9), new Listening("theo", "a", 1));
@@ -34,6 +37,26 @@ public final class EvaluatorTest {
         } catch (IllegalArgumentException expected) {
             // Expected.
         }
+    }
+
+    private static void rejectsMissingCutoff(List<Track> tracks) throws IOException {
+        var event = new MusicData.PlayEvent("maya", "a", Instant.EPOCH);
+        for (var events : List.of(List.<MusicData.PlayEvent>of(), List.of(event))) {
+            try {
+                Evaluator.evaluateDiscovery(tracks, events, null, 1);
+                throw new AssertionError("Accepted a missing cutoff");
+            } catch (IllegalArgumentException expected) {
+                if (!"cutoff is required".equals(expected.getMessage())) throw new AssertionError(expected);
+            }
+        }
+        try {
+            Evaluator.evaluateDiscoveryFile(tracks, Path.of("missing-events.tsv"), null, 1);
+            throw new AssertionError("Accepted a missing cutoff for file evaluation");
+        } catch (IllegalArgumentException expected) {
+            if (!"cutoff is required".equals(expected.getMessage())) throw new AssertionError(expected);
+        }
+        var empty = Evaluator.evaluateDiscovery(tracks, List.of(), Instant.EPOCH, 1);
+        check(new Evaluator.Report(0, 0, 0, 0, 0), empty.rankings());
     }
 
     private static void rejectsUnknownEventTracks(List<Track> tracks) {

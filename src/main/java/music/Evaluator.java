@@ -22,17 +22,23 @@ public final class Evaluator {
 
     public record DiscoveryReport(Report rankings, int missingTraining, int missingDiscovery) {}
 
+    /**
+     * Scores discoveries using plays strictly before the cutoff for training.
+     * @throws IllegalArgumentException if cutoff is null, even when the event list is empty
+     */
     public static DiscoveryReport evaluateDiscovery(List<Track> tracks, List<MusicData.PlayEvent> events,
                                                     Instant cutoff, int limit) {
         requirePositiveLimit(limit);
+        var builder = new DiscoverySplit.Builder(cutoff);
         Set<String> trackIds = new HashSet<>();
         for (Track track : tracks) trackIds.add(track.id());
         for (MusicData.PlayEvent event : events) {
             if (!trackIds.contains(event.trackId())) {
                 throw new IllegalArgumentException("Unknown track ID '" + event.trackId() + "'");
             }
+            builder.add(event);
         }
-        return scoreDiscovery(tracks, DiscoverySplit.from(events, cutoff), limit);
+        return scoreDiscovery(tracks, builder.finish(), limit);
     }
 
     static DiscoveryReport evaluateDiscoveryFile(List<Track> tracks, Path events, Instant cutoff, int limit)
