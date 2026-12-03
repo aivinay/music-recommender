@@ -41,15 +41,15 @@ sha256sum -c music-recommender.jar.sha256
 java -jar music-recommender.jar --version
 ```
 
-The checksum should report `OK` for the JAR, `build-info.txt`, each example TSV, and both demo JSON reports. Open `build-info.txt` in the extracted directory to find the source SHA and the publishing JVM’s vendor, full runtime version, operating system, and architecture. Use these values when selecting a toolchain for a rebuild. Compare the printed revision with the full commit SHA linked from the run. On macOS, use `shasum -a 256 -c music-recommender.jar.sha256` for the checksum.
+The checksum should report `OK` for the JAR, `build-info.txt`, each example TSV, and all three demo JSON files. Open `build-info.txt` in the extracted directory to find the source SHA and the publishing JVM’s vendor, full runtime version, operating system, and architecture. Use these values when selecting a toolchain for a rebuild. Compare the printed revision with the full commit SHA linked from the run. On macOS, use `shasum -a 256 -c music-recommender.jar.sha256` for the checksum.
 
-From the extracted directory, run Maya’s example recommendation using the included catalog and listening history:
+To reproduce `reports/maya.json`, run this command from the extracted directory using the included catalog and listening history.
 
 ```sh
-java -jar music-recommender.jar recommend maya --limit 1
+java -jar music-recommender.jar recommend maya --limit 3 --format json
 ```
 
-The first result should be `t03`, **Last Train in Violet** by Copper Meridian.
+The track IDs should be `t03`, `t10`, and `t14` in that order, with **Last Train in Violet** by Copper Meridian first.
 
 The download includes `reports/aggregate.json` and `reports/chronological.json`. These demo measurements compare personalized rankings with the popularity baseline on the bundled examples. To reproduce them, run the following from the extracted directory and compare the JSON objects with the corresponding files in `reports/`.
 

@@ -28,6 +28,7 @@ jobs:
           java -XshowSettings:properties -version 2>&1 |
             sed -nE 's/^ +((java\.vendor|java\.runtime\.version|os\.name|os\.arch) = .+)$/\1/p' >> build-info.txt
           mkdir -p reports
+          java -jar music-recommender.jar recommend maya --limit 3 --format json > reports/maya.json
           java -jar music-recommender.jar evaluate --limit 3 --format json > reports/aggregate.json
           java -jar music-recommender.jar evaluate --limit 3 --format json \
             --events examples/chronological-plays.tsv --cutoff 2026-01-01T00:00:00Z > reports/chronological.json
@@ -79,10 +80,13 @@ jobs:
             .earliestUtc == "2025-12-31T23:58:00Z" and .latestUtc == "2026-01-01T00:02:00Z")' event-data.json
       - name: Reproduce downloaded demo reports
         run: |
+          java -jar music-recommender.jar recommend maya --limit 3 --format json > maya.json
           java -jar music-recommender.jar evaluate --limit 3 --format json > aggregate.json
           java -jar music-recommender.jar evaluate --limit 3 --format json \
             --events examples/chronological-plays.tsv --cutoff 2026-01-01T00:00:00Z > chronological.json
-          for report in aggregate.json chronological.json; do
-            jq --exit-status --slurp 'length == 2 and (.[0] | type) == "object" and .[0] == .[1]' \
-              "reports/$report" "$report"
+          jq -e '[.recommendations[].id] == ["t03", "t10", "t14"]' maya.json
+          for report in maya.json aggregate.json chronological.json; do
+            jq -ne --slurpfile saved "reports/$report" --slurpfile actual "$report" '
+              ($saved | length) == 1 and ($actual | length) == 1 and
+              ($saved[0] | type) == "object" and $saved == $actual'
           done
