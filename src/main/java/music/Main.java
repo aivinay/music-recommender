@@ -34,7 +34,7 @@ public final class Main {
               --listens FILE    Listening history (default examples/listens.tsv)
               --feedback FILE   Listener feedback for validate, serve, recommend, hide, and unhide
               --events FILE     Timestamped plays for chronological evaluation
-              --format FORMAT   Evaluation or validation output: text (default) or json
+              --format FORMAT   Output for recommend, evaluate, or validate: text (default) or json
               --cutoff TIME     Evaluation boundary with UTC offset (requires --events)
               --version         Print the packaged source revision and exit
               --help            Show usage
@@ -121,7 +121,9 @@ public final class Main {
                         feedback = Path.of(value);
                     }
                     case "--format" -> {
-                        if (!validate && !args[0].equals("evaluate")) throw new IllegalArgumentException("--format requires evaluate or validate");
+                        if (!Set.of("recommend", "evaluate", "validate").contains(args[0])) {
+                            throw new IllegalArgumentException("--format requires recommend, evaluate, or validate");
+                        }
                         jsonReport = switch (value) {
                             case "json" -> true;
                             case "text" -> false;
@@ -231,7 +233,9 @@ public final class Main {
             } else {
                 Set<String> hidden = feedback == null ? Set.of() : MusicData.loadHiddenTracks(feedback, user, data.tracks());
                 var picks = new Recommender(data).recommend(user, limit, maxPerArtist, hidden, seeds);
-                if (picks.isEmpty()) {
+                if (jsonReport) {
+                    out.println(RecommendationJson.encode(picks));
+                } else if (picks.isEmpty()) {
                     out.println("No unheard tracks available.");
                 } else {
                     out.println("rank\tid\ttitle\tartist\tgenre\tscore\treason");

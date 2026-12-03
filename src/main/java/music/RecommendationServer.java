@@ -11,7 +11,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.StringJoiner;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -46,7 +45,7 @@ final class RecommendationServer implements AutoCloseable {
                                       Map<String, Set<String>> hiddenByListener) throws IOException {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         var service = new RecommendationServer(server);
-        String versionJson = "{\"revision\":" + quote(Main.revision()) + "}";
+        String versionJson = "{\"revision\":" + RecommendationJson.quote(Main.revision()) + "}";
         server.createContext("/", exchange -> {
             try {
                 String path = exchange.getRequestURI().getPath();
@@ -108,10 +107,10 @@ final class RecommendationServer implements AutoCloseable {
                 }
             }
             Set<String> hidden = user == null ? Set.of() : hiddenByListener.getOrDefault(user, Set.of());
-            result = json(model.recommend(user, limit, maxPerArtist, hidden, seeds));
+            result = RecommendationJson.encode(model.recommend(user, limit, maxPerArtist, hidden, seeds));
             status = 200;
         } catch (IllegalArgumentException e) {
-            result = "{\"error\":" + quote(e.getMessage()) + "}";
+            result = "{\"error\":" + RecommendationJson.quote(e.getMessage()) + "}";
             status = 400;
         }
         metrics.record(status, System.nanoTime() - started);
@@ -125,27 +124,6 @@ final class RecommendationServer implements AutoCloseable {
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(parameter + " requires a positive integer");
         }
-    }
-
-    private static String json(List<Recommender.Recommendation> picks) {
-        var result = new StringJoiner(",", "{\"recommendations\":[", "]}");
-        for (var pick : picks) {
-            Track track = pick.track();
-            result.add("{\"id\":" + quote(track.id()) + ",\"title\":" + quote(track.title())
-                    + ",\"artist\":" + quote(track.artist()) + ",\"genre\":" + quote(track.genre())
-                    + ",\"score\":" + pick.score() + ",\"explanation\":" + quote(pick.reason()) + "}");
-        }
-        return result.toString();
-    }
-
-    private static String quote(String value) {
-        var result = new StringBuilder("\"");
-        for (char ch : value.toCharArray()) {
-            if (ch == '"' || ch == '\\') result.append('\\');
-            if (ch < 0x20) result.append(String.format("\\u%04x", (int) ch));
-            else result.append(ch);
-        }
-        return result.append('"').toString();
     }
 
     private static void reply(HttpExchange exchange, int status, String json) throws IOException {

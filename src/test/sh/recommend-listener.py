@@ -1,4 +1,7 @@
 """Check listener argument handling in the packaged recommendation CLI."""
+import json
+from pathlib import Path
+import tempfile
 import subprocess
 import sys
 
@@ -11,3 +14,22 @@ for delimiter in ("\t", "\r", "\n"):
     result = subprocess.run([*command, "ma" + delimiter + "ya"], capture_output=True, text=True, timeout=10)
     assert result.returncode == 2 and not result.stdout, result
     assert "User ID must not contain tabs or line breaks" in result.stderr, result.stderr
+
+default = subprocess.check_output([*command, "maya"])
+assert subprocess.check_output([*command, "maya", "--format", "text"]) == default
+
+with tempfile.TemporaryDirectory() as directory:
+    catalog = Path(directory) / "tracks.tsv"
+    listens = Path(directory) / "listens.tsv"
+    feedback = Path(directory) / "feedback.tsv"
+    title = 'Café "Live" \\ Encore'
+    catalog.write_text(f"id\ttitle\tartist\tgenre\nx\t{title}\tArtist\tJazz\n", encoding="utf-8")
+    listens.write_text("user_id\ttrack_id\tplays\n")
+    args = [*command, "new", "--format", "json", "--tracks", catalog, "--listens", listens]
+    ranking = json.loads(subprocess.check_output(args))
+    pick, = ranking["recommendations"]
+    assert pick["id"] == "x" and pick["title"] == title and isinstance(pick["score"], (float, int))
+    feedback.write_text("user_id\ttrack_id\nnew\tx\n")
+    assert json.loads(subprocess.check_output([*args, "--feedback", feedback])) == {"recommendations": []}
+    invalid = subprocess.run([*args, "--seed-track", "absent"], capture_output=True)
+    assert invalid.returncode == 2 and not invalid.stdout and b"absent" in invalid.stderr
