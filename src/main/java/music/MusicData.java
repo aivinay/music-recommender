@@ -164,12 +164,19 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         if (!value.equals(value.strip())) {
             throw new IllegalArgumentException("User ID must not have leading or trailing whitespace");
         }
+        if (containsTsvDelimiter(value)) {
+            throw new IllegalArgumentException("User ID must not contain tabs or line breaks");
+        }
         return value;
+    }
+
+    private static boolean containsTsvDelimiter(String value) {
+        return value.indexOf('\t') >= 0 || value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0;
     }
 
     static synchronized void setTrackHidden(Path feedback, String user, String trackId, List<Track> catalog, boolean hidden)
             throws IOException {
-        if (user.isBlank() || !user.equals(user.strip()) || user.chars().anyMatch(c -> c == '\t' || c == '\n' || c == '\r')) {
+        if (user.isBlank() || !user.equals(user.strip()) || containsTsvDelimiter(user)) {
             throw new IllegalArgumentException("Listener ID must fit in one feedback field");
         }
         if (catalog.stream().noneMatch(track -> track.id().equals(trackId))) {

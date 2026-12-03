@@ -37,6 +37,10 @@ public final class RecommendationServerTest {
             for (String padded : List.of("%20maya", "maya+", "%E2%80%83maya")) {
                 assertBadRequest(client, server.port(), "?user=" + padded, "User ID must not have leading or trailing whitespace");
             }
+            for (String delimiter : List.of("%09", "%0D", "%0A")) {
+                assertBadRequest(client, server.port(), "?user=ma" + delimiter + "ya",
+                        "User ID must not contain tabs or line breaks");
+            }
             var encoded = request(client, server.port(), "?user=maya&%6cimit=1");
             assertRanking(encoded.get(10, TimeUnit.SECONDS), model.recommend("maya", 1));
 

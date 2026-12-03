@@ -31,7 +31,7 @@ test: build
 	@set -eu; dir=$$(mktemp -d); trap 'rmdir "$$dir"' EXIT; \
 		version=$$(cd "$$dir" && "$(JAVA)" -jar "$(abspath $(ARTIFACT))" --version); \
 		test "$$version" = "$$REVISION"
-	@$(JAVA) -jar $(ARTIFACT) recommend maya --limit 3 > /dev/null
+	@python3 src/test/sh/recommend-listener.py "$(JAVA)" "$(ARTIFACT)"
 	@$(JAVA) -jar $(ARTIFACT) evaluate --limit 3 > /dev/null
 	@python3 src/test/sh/validate-dataset.py "$(JAVA)" "$(ARTIFACT)"
 	@python3 src/test/sh/evaluation-json.py "$(JAVA)" "$(ARTIFACT)"
