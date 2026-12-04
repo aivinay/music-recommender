@@ -34,6 +34,7 @@ test: build
 	@python3 src/test/sh/recommend-listener.py "$(JAVA)" "$(ARTIFACT)"
 	@$(JAVA) -jar $(ARTIFACT) evaluate --limit 3 > /dev/null
 	@python3 src/test/sh/validate-dataset.py "$(JAVA)" "$(ARTIFACT)"
+	@python3 src/test/sh/report-encoding.py "$(JAVA)" "$(ARTIFACT)"
 	@python3 src/test/sh/evaluation-json.py "$(JAVA)" "$(ARTIFACT)"
 	@python3 src/test/sh/feedback-large.py "$(JAVA)" "$(ARTIFACT)"
 	@bash src/test/sh/feedback-write-failure.sh "$(JAVA)" "$(ARTIFACT)"

@@ -161,6 +161,8 @@ public final class Main {
                 }
             }
 
+            if (jsonReport) out = new PrintStream(out, true, StandardCharsets.UTF_8);
+
             if (feedbackTrack != null) {
                 if (feedback == null) throw new IllegalArgumentException(args[0] + " requires --feedback FILE");
                 var catalog = MusicData.loadCatalog(tracks);
@@ -235,7 +237,7 @@ public final class Main {
                 Set<String> hidden = feedback == null ? Set.of() : MusicData.loadHiddenTracks(feedback, user, data.tracks());
                 var picks = new Recommender(data).recommend(user, limit, maxPerArtist, hidden, seeds);
                 if (jsonReport) {
-                    out.writeBytes((RecommendationJson.encode(picks) + System.lineSeparator()).getBytes(StandardCharsets.UTF_8));
+                    out.println(RecommendationJson.encode(picks));
                 } else if (picks.isEmpty()) {
                     out.println("No unheard tracks available.");
                 } else {
