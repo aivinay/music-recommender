@@ -89,6 +89,19 @@ with tempfile.TemporaryDirectory() as directory:
         assert f"{path}:2:" in invalid.stderr and "missing" in invalid.stderr
         assert path.read_bytes() == original
 
+    with history.open("w") as file:
+        file.write("user_id\ttrack_id\tplays\n")
+        file.writelines(f"u{i}\tt01\t1\n" for i in range(180_000))
+    small_heap = [sys.argv[1], "-Xmx32m", *command[1:], "--listens", history, "--format", "json"]
+    valid = subprocess.run(small_heap, capture_output=True, text=True, timeout=30)
+    assert valid.returncode == 0 and not valid.stderr, valid.stderr
+    assert json.loads(valid.stdout) == {"tracks": 14, "listeningRows": 180_000}
+    with history.open("a") as file:
+        file.write("u0\tt01\t2\n")
+    duplicate = subprocess.run(small_heap, capture_output=True, text=True, timeout=30)
+    assert duplicate.returncode == 1 and not duplicate.stdout
+    assert f"{history}:180002: Duplicate history for user 'u0' and track 't01'" in duplicate.stderr
+
     feedback.write_text("user_id\ttrack_id\n" + "new\tt01\n" * 400_000)
     def with_feedback(*args):
         return subprocess.run([sys.argv[1], "-Xmx32m", "-jar", sys.argv[2], *args, "--feedback", feedback],

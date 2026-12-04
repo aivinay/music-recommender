@@ -29,7 +29,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         tracks = List.copyOf(tracks);
         history = List.copyOf(history);
         Set<String> trackIds = catalogIds(tracks);
-        Set<UserTrack> seen = new HashSet<>();
+        Map<String, Set<String>> seen = new HashMap<>();
         for (Listening row : history) validateHistoryRow(row, trackIds, seen);
     }
 
@@ -43,11 +43,11 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         return ids;
     }
 
-    private static void validateHistoryRow(Listening row, Set<String> trackIds, Set<UserTrack> seen) {
+    private static void validateHistoryRow(Listening row, Set<String> trackIds, Map<String, Set<String>> seen) {
         if (!trackIds.contains(row.trackId())) {
             throw new IllegalArgumentException("Unknown track ID '" + row.trackId() + "'");
         }
-        if (!seen.add(new UserTrack(row.userId(), row.trackId()))) {
+        if (!seen.computeIfAbsent(row.trackId(), id -> new HashSet<>()).add(row.userId())) {
             throw new IllegalArgumentException("Duplicate history for user '" + row.userId()
                     + "' and track '" + row.trackId() + "'");
         }
@@ -73,17 +73,18 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
 
     public static MusicData load(Path catalog, Path history) throws IOException {
         List<Track> tracks = loadCatalog(catalog);
-        List<Listening> rows = loadHistory(history, tracks);
+        List<Listening> rows = new ArrayList<>();
+        forEachHistory(history, tracks, rows::add);
         return new MusicData(tracks, rows);
     }
 
-    private static List<Listening> loadHistory(Path history, List<Track> catalog) throws IOException {
+    static long forEachHistory(Path history, List<Track> catalog, Consumer<Listening> consume) throws IOException {
         Set<String> trackIds = catalogIds(catalog);
-        Set<UserTrack> seen = new HashSet<>();
-        return readTable(history, "user_id\ttrack_id\tplays", fields -> {
+        Map<String, Set<String>> seen = new HashMap<>();
+        return forEachRow(history, "user_id\ttrack_id\tplays", fields -> {
             Listening row = new Listening(fields[0], fields[1], parsePlays(fields[2]));
             validateHistoryRow(row, trackIds, seen);
-            return row;
+            consume.accept(row);
         });
     }
 
@@ -242,7 +243,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         return rows;
     }
 
-    private static void forEachRow(Path path, String header, RowConsumer<String[]> consume) throws IOException {
+    private static long forEachRow(Path path, String header, RowConsumer<String[]> consume) throws IOException {
         String[] columns = header.split("\t");
         try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             String firstLine = reader.readLine();
@@ -269,6 +270,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
                     throw new IOException(path + ":" + lineNumber + ": " + error.getMessage(), error);
                 }
             }
+            return lineNumber - 1;
         } catch (CharacterCodingException error) {
             throw new IOException(path + ": Expected UTF-8 text", error);
         }

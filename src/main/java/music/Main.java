@@ -207,14 +207,17 @@ public final class Main {
                 return reportStatus(out, err);
             }
 
-            MusicData data = MusicData.load(tracks, listens == null ? Path.of("examples", "listens.tsv") : listens);
+            Path history = listens == null ? Path.of("examples", "listens.tsv") : listens;
             if (validate) {
-                if (feedback != null) MusicData.validateFeedback(feedback, data.tracks());
+                var catalog = MusicData.loadCatalog(tracks);
+                long rows = MusicData.forEachHistory(history, catalog, row -> {});
+                if (feedback != null) MusicData.validateFeedback(feedback, catalog);
                 String format = jsonReport ? "{\"tracks\":%d,\"listeningRows\":%d}%n"
                         : "Valid dataset: %d tracks, %d listening rows.%n";
-                out.printf(Locale.ROOT, format, data.tracks().size(), data.history().size());
+                out.printf(Locale.ROOT, format, catalog.size(), rows);
                 return reportStatus(out, err);
             }
+            MusicData data = MusicData.load(tracks, history);
             if (args[0].equals("serve")) {
                 Map<String, Set<String>> hidden = feedback == null ? Map.of()
                         : MusicData.loadHiddenTracksByListener(feedback, data.tracks());
