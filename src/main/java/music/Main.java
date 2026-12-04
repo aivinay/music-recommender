@@ -2,6 +2,7 @@ package music;
 
 import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -234,7 +235,7 @@ public final class Main {
                 Set<String> hidden = feedback == null ? Set.of() : MusicData.loadHiddenTracks(feedback, user, data.tracks());
                 var picks = new Recommender(data).recommend(user, limit, maxPerArtist, hidden, seeds);
                 if (jsonReport) {
-                    out.println(RecommendationJson.encode(picks));
+                    out.writeBytes((RecommendationJson.encode(picks) + System.lineSeparator()).getBytes(StandardCharsets.UTF_8));
                 } else if (picks.isEmpty()) {
                     out.println("No unheard tracks available.");
                 } else {

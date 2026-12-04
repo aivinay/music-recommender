@@ -22,11 +22,14 @@ with tempfile.TemporaryDirectory() as directory:
     catalog = Path(directory) / "tracks.tsv"
     listens = Path(directory) / "listens.tsv"
     feedback = Path(directory) / "feedback.tsv"
-    title = 'Café "Live" \\ Encore'
+    title = 'Café 東京 "Live" \\ Encore'
     catalog.write_text(f"id\ttitle\tartist\tgenre\nx\t{title}\tArtist\tJazz\n", encoding="utf-8")
     listens.write_text("user_id\ttrack_id\tplays\n")
     args = [*command, "new", "--format", "json", "--tracks", catalog, "--listens", listens]
     ranking = json.loads(subprocess.check_output(args))
+    ascii_args = [args[0], "-Dfile.encoding=US-ASCII", "-Dstdout.encoding=US-ASCII", *args[1:]]
+    redirected = subprocess.check_output(ascii_args, timeout=10).decode("utf-8")
+    assert json.loads(redirected) == ranking
     pick, = ranking["recommendations"]
     assert pick["id"] == "x" and pick["title"] == title and isinstance(pick["score"], (float, int))
     feedback.write_text("user_id\ttrack_id\nnew\tx\n")

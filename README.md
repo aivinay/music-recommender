@@ -11,7 +11,7 @@ make build
 java -jar build/music-recommender.jar recommend maya --limit 5
 ```
 
-For the same ordered JSON array and numeric scores as the HTTP API, run `java -jar build/music-recommender.jar recommend maya --limit 5 --format json`. Read the picks from the `recommendations` field. It contains an empty array when no tracks qualify.
+For the same ordered JSON array and numeric scores as the HTTP API, run `java -jar build/music-recommender.jar recommend maya --limit 5 --format json`. The CLI writes recommendation JSON to stdout as UTF-8. Read the picks from the `recommendations` field. It contains an empty array when no tracks qualify.
 
 Maya has played two breakbeat songs. Her top pick is **Last Train in Violet**, another track by Copper Meridian. She also gets **Paper Constellation**, a jazz track played by people who share her taste in breakbeat. **Dawn at Switchpoint** makes the list through its artist and genre even though it has zero plays.
 
