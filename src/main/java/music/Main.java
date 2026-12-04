@@ -187,14 +187,14 @@ public final class Main {
                     var summary = new EventSummary();
                     MusicData.forEachEvent(events, catalog, summary::add);
                     summary.print(out, catalog.size(), jsonReport);
-                    return 0;
+                    return reportStatus(out, err);
                 }
                 var report = Evaluator.evaluateDiscoveryFile(catalog, events, cutoff, limit);
                 if (jsonReport) {
                     String fields = ",\"cutoff\":\"" + cutoff + "\",\"missingTraining\":" + report.missingTraining()
                             + ",\"missingDiscovery\":" + report.missingDiscovery();
                     printJsonEvaluation(report.rankings(), limit, "chronological", fields, out);
-                    return 0;
+                    return reportStatus(out, err);
                 }
                 out.println("Eligible listeners: " + report.rankings().listeners());
                 out.println("Skipped without training history: " + report.missingTraining());
@@ -204,7 +204,7 @@ public final class Main {
                 } else {
                     printMetrics(report.rankings(), limit, out);
                 }
-                return 0;
+                return reportStatus(out, err);
             }
 
             MusicData data = MusicData.load(tracks, listens == null ? Path.of("examples", "listens.tsv") : listens);
@@ -213,7 +213,7 @@ public final class Main {
                 String format = jsonReport ? "{\"tracks\":%d,\"listeningRows\":%d}%n"
                         : "Valid dataset: %d tracks, %d listening rows.%n";
                 out.printf(Locale.ROOT, format, data.tracks().size(), data.history().size());
-                return 0;
+                return reportStatus(out, err);
             }
             if (args[0].equals("serve")) {
                 Map<String, Set<String>> hidden = feedback == null ? Map.of()
@@ -221,6 +221,7 @@ public final class Main {
                 try {
                     var server = RecommendationServer.start(new Recommender(data), port, limit, hidden);
                     out.println("Listening on http://127.0.0.1:" + server.port());
+                    return 0;
                 } catch (IOException e) {
                     err.println("Could not start HTTP server on 127.0.0.1:" + port + ": " + e.getMessage());
                     return 1;
@@ -251,7 +252,7 @@ public final class Main {
                     }
                 }
             }
-            return 0;
+            return reportStatus(out, err);
         } catch (IllegalArgumentException e) {
             err.println("Error: " + e.getMessage());
             return 2;
@@ -259,6 +260,14 @@ public final class Main {
             err.println("Could not read music data: " + e.getMessage());
             return 1;
         }
+    }
+
+    private static int reportStatus(PrintStream out, PrintStream err) {
+        if (out.checkError()) {
+            err.println("Could not write report to stdout");
+            return 1;
+        }
+        return 0;
     }
 
     private static final class EventSummary {

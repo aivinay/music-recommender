@@ -1,6 +1,8 @@
 package music;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.io.PrintStream;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -27,6 +29,7 @@ public final class MainTest {
         Result repeatedLimit = run("recommend", "maya", "--limit", "1", "--limit", "2");
         check(repeatedLimit.status() == 2 && repeatedLimit.out().isEmpty()
                 && repeatedLimit.err().contains("Duplicate option: --limit"), "Reject repeated limit");
+        testReportWriteFailure();
         testOccupiedPort();
         testFavoriteTracks();
         String events = "examples/chronological-plays.tsv";
@@ -142,6 +145,33 @@ public final class MainTest {
             Files.deleteIfExists(listens);
             Files.deleteIfExists(tracks);
             Files.delete(dir);
+        }
+    }
+
+    private static void testReportWriteFailure() {
+        for (boolean failOnFlush : new boolean[]{false, true}) {
+            var destination = new OutputStream() {
+                @Override public void write(int value) throws IOException {
+                    if (!failOnFlush) throw new IOException("write failed");
+                }
+                @Override public void flush() throws IOException {
+                    if (failOnFlush) throw new IOException("flush failed");
+                }
+                @Override public void close() {
+                    throw new AssertionError("Closed caller-owned stdout");
+                }
+            };
+            for (String[] args : new String[][]{
+                    {"recommend", "maya", "--format", "json"}, {"evaluate", "--format", "json"},
+                    {"validate", "--format", "json"},
+                    {"validate", "--events", "examples/chronological-plays.tsv", "--format", "json"},
+                    {"evaluate", "--events", "examples/chronological-plays.tsv",
+                            "--cutoff", "2026-01-01T00:00:00Z", "--format", "json"}}) {
+                var diagnostics = new ByteArrayOutputStream();
+                int status = Main.run(args, new PrintStream(destination), new PrintStream(diagnostics));
+                check(status == 1 && diagnostics.toString(StandardCharsets.UTF_8).contains("stdout"),
+                        "Report output failure for " + String.join(" ", args));
+            }
         }
     }
 
