@@ -78,14 +78,17 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         return new MusicData(tracks, rows);
     }
 
-    static long forEachHistory(Path history, List<Track> catalog, Consumer<Listening> consume) throws IOException {
+    record HistorySummary(long rows, int tracksWithHistory) {}
+
+    static HistorySummary forEachHistory(Path history, List<Track> catalog, Consumer<Listening> consume) throws IOException {
         Set<String> trackIds = catalogIds(catalog);
         Map<String, Set<String>> seen = new HashMap<>();
-        return forEachRow(history, "user_id\ttrack_id\tplays", fields -> {
+        long rows = forEachRow(history, "user_id\ttrack_id\tplays", fields -> {
             Listening row = new Listening(fields[0], fields[1], parsePlays(fields[2]));
             validateHistoryRow(row, trackIds, seen);
             consume.accept(row);
         });
+        return new HistorySummary(rows, seen.size());
     }
 
     /** One play in a chronological evaluation, with the supplied offset resolved to UTC. */

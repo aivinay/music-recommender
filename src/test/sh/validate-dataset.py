@@ -68,6 +68,17 @@ with tempfile.TemporaryDirectory() as directory:
         assert conflict.returncode == 2 and not conflict.stdout and option in conflict.stderr
 
     history = Path(directory) / "history.tsv"
+    for track_ids, count in [([], 0), (["t01", "t01"], 1), (["t01", "t02"], 2)]:
+        history.write_text("user_id\ttrack_id\tplays\n" + "".join(
+            f"u{i}\t{track}\t1\n" for i, track in enumerate(track_ids)))
+        assert summary("--catalog-coverage", "--listens", history) == {
+            "tracks": 14, "listeningRows": len(track_ids), "tracksWithHistory": count,
+        }
+        result = validate("--listens", history, "--catalog-coverage")
+        assert result.returncode == 0 and result.stdout.splitlines()[-1] == f"Catalog tracks with history: {count}"
+    invalid = validate("--catalog-coverage", "--events", events)
+    assert invalid.returncode == 2 and not invalid.stdout and "--catalog-coverage" in invalid.stderr
+
     for rows, line, diagnostic in [
         ("new\tunknown\t1\n", 2, "Unknown track ID 'unknown'"),
         ("new\tt01\t1\nnew\tt01\t2\n", 3, "Duplicate history for user 'new' and track 't01'"),

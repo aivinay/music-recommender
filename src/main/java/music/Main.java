@@ -34,6 +34,7 @@ public final class Main {
               --tracks FILE     Track catalog (default examples/tracks.tsv)
               --listens FILE    Listening history (default examples/listens.tsv)
               --feedback FILE   Listener feedback for validate, serve, recommend, hide, and unhide
+              --catalog-coverage  Count tracks with history during aggregate validation
               --events FILE     Timestamped plays for chronological evaluation
               --format FORMAT   Output for recommend, evaluate, or validate: text (default) or json
               --cutoff TIME     Evaluation boundary with UTC offset (requires --events)
@@ -96,6 +97,7 @@ public final class Main {
             List<String> seeds = new ArrayList<>();
             int limit = 5;
             int maxPerArtist = Integer.MAX_VALUE;
+            boolean coverage = false;
             boolean jsonReport = false;
             int port = 8080;
             Set<String> seenOptions = new HashSet<>();
@@ -103,6 +105,11 @@ public final class Main {
                 String option = args[next++];
                 if (!option.equals("--seed-track") && !seenOptions.add(option)) {
                     throw new IllegalArgumentException("Duplicate option: " + option);
+                }
+                if (option.equals("--catalog-coverage")) {
+                    if (!validate) throw new IllegalArgumentException("--catalog-coverage requires validate");
+                    coverage = true;
+                    continue;
                 }
                 if (next == args.length || args[next].startsWith("--")) {
                     throw new IllegalArgumentException("missing value for " + option);
@@ -176,6 +183,7 @@ public final class Main {
             }
             if (events != null || cutoff != null) {
                 if (validate) {
+                    if (coverage) throw new IllegalArgumentException("--catalog-coverage cannot be used with --events");
                     if (listens != null || feedback != null) {
                         throw new IllegalArgumentException("validate --events cannot be combined with --listens or --feedback");
                     }
@@ -210,11 +218,15 @@ public final class Main {
             Path history = listens == null ? Path.of("examples", "listens.tsv") : listens;
             if (validate) {
                 var catalog = MusicData.loadCatalog(tracks);
-                long rows = MusicData.forEachHistory(history, catalog, row -> {});
+                var summary = MusicData.forEachHistory(history, catalog, row -> {});
                 if (feedback != null) MusicData.validateFeedback(feedback, catalog);
-                String format = jsonReport ? "{\"tracks\":%d,\"listeningRows\":%d}%n"
-                        : "Valid dataset: %d tracks, %d listening rows.%n";
-                out.printf(Locale.ROOT, format, catalog.size(), rows);
+                if (jsonReport) {
+                    String extra = coverage ? ",\"tracksWithHistory\":" + summary.tracksWithHistory() : "";
+                    out.printf(Locale.ROOT, "{\"tracks\":%d,\"listeningRows\":%d%s}%n", catalog.size(), summary.rows(), extra);
+                } else {
+                    out.printf(Locale.ROOT, "Valid dataset: %d tracks, %d listening rows.%n", catalog.size(), summary.rows());
+                    if (coverage) out.println("Catalog tracks with history: " + summary.tracksWithHistory());
+                }
                 return reportStatus(out, err);
             }
             MusicData data = MusicData.load(tracks, history);
