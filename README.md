@@ -26,6 +26,34 @@ java -jar build/music-recommender.jar evaluate --limit 3
 make test
 ```
 
+### Publish a JSON report from a script
+
+Use the exit status of `recommend`, `validate`, or `evaluate` to decide whether to publish its output.
+
+| Exit status | Meaning |
+| --- | --- |
+| 0 | The report completed. A valid empty ranking or an evaluation with zero eligible listeners also succeeds. |
+| 1 | The command could not read or validate its data, or could not write or flush the report. |
+| 2 | A command argument or option is invalid. |
+
+The JSON goes to stdout and diagnostics go to stderr. An output device can accept part of a report before a write fails. Redirecting directly to an existing report also truncates it before Java opens the input files.
+
+From the repository root after `make build`, the following shell example saves a validation report as `validation.json`. Set `LISTENS` to validate a different history file. The temporary file is in the destination directory so the final rename publishes the complete report atomically.
+
+```sh
+(
+    report=./validation.json
+    tmp=$(mktemp "$report.tmp.XXXXXX") || exit $?
+    trap 'rm -f "$tmp"' EXIT
+    trap 'exit 1' HUP INT TERM
+    java -jar build/music-recommender.jar validate --format json \
+        --listens "${LISTENS:-examples/listens.tsv}" > "$tmp" || exit $?
+    mv -f "$tmp" "$report"
+)
+```
+
+The subshell returns the command’s failing status if validation fails. Its exit trap removes the temporary file and leaves any previous report in place.
+
 ## Identify a deployed build
 
 Run `java -jar /path/to/music-recommender.jar --version` from any directory to print the Git commit recorded at build time. The default build appends `-dirty` when Git reports staged or unstaged changes under `src/main/java`, in the Makefile, or in `scripts/source-revision.sh`. This includes untracked, non-ignored files in that scope. Generated build output, documentation, tests, and example data do not affect the marker. The CLI and HTTP endpoint report the value embedded at build time. A source archive without Git metadata reports `unknown` by default. If the source revision is known, supply it when packaging with `make build REVISION=<commit>` (replace `<commit>` with the actual identifier).
