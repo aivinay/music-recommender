@@ -84,6 +84,7 @@ final class RecommendationServer implements AutoCloseable {
         long started = System.nanoTime();
         int status;
         String result;
+        int pickCount = 0;
         String user = null;
         int maxPerArtist = Integer.MAX_VALUE;
         List<String> seeds = new ArrayList<>();
@@ -109,13 +110,15 @@ final class RecommendationServer implements AutoCloseable {
                 }
             }
             Set<String> hidden = user == null ? Set.of() : hiddenByListener.getOrDefault(user, Set.of());
-            result = RecommendationJson.encode(model.recommend(user, limit, maxPerArtist, hidden, seeds));
+            var picks = model.recommend(user, limit, maxPerArtist, hidden, seeds);
+            pickCount = picks.size();
+            result = RecommendationJson.encode(picks);
             status = 200;
         } catch (IllegalArgumentException e) {
             result = "{\"error\":" + RecommendationJson.quote(e.getMessage()) + "}";
             status = 400;
         }
-        metrics.record(status, System.nanoTime() - started);
+        metrics.record(status, pickCount, System.nanoTime() - started);
         exchange.getResponseHeaders().set("Cache-Control", "no-store");
         reply(exchange, status, result);
     }

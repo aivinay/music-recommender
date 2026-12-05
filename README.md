@@ -141,6 +141,8 @@ music_recommendation_requests_total{status="200"} 2
 music_recommendation_requests_total{status="400"} 1
 ```
 
+The unlabeled counter `music_recommendation_empty_results_total` starts at zero and counts successful recommendation requests that returned no tracks. For example, a listener who has played the entire catalog increments both this counter and the HTTP 200 counter.
+
 Only GET requests to `/recommendations` contribute to these counters. Scrapes and readiness checks leave the counts unchanged.
 
 The `music_recommendation_duration_seconds` histogram times each recommendation from handler entry through preparation of its success or error response, before the network write. Its inclusive upper bounds are 1, 5, 10, 25, 50, 100, 250, 500, and 1000 milliseconds, plus infinity. To estimate the 95th percentile in seconds over five minutes, use:

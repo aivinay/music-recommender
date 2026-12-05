@@ -6,11 +6,16 @@ final class RecommendationMetrics {
     private final long[] buckets = new long[BOUNDS_MS.length];
     private long successful;
     private long rejected;
+    private long emptyResults;
     private double totalSeconds;
 
-    synchronized void record(int status, long elapsedNanos) {
-        if (status == 200) successful++;
-        else rejected++;
+    synchronized void record(int status, int pickCount, long elapsedNanos) {
+        if (status == 200) {
+            successful++;
+            if (pickCount == 0) emptyResults++;
+        } else {
+            rejected++;
+        }
         totalSeconds += elapsedNanos / 1_000_000_000.0;
         for (int i = 0; i < BOUNDS_MS.length; i++) {
             if (elapsedNanos <= BOUNDS_MS[i] * 1_000_000L) buckets[i]++;
@@ -22,6 +27,8 @@ final class RecommendationMetrics {
         output.append("# TYPE music_recommendation_requests_total counter\n")
                 .append("music_recommendation_requests_total{status=\"200\"} ").append(successful).append('\n')
                 .append("music_recommendation_requests_total{status=\"400\"} ").append(rejected).append('\n')
+                .append("# TYPE music_recommendation_empty_results_total counter\n")
+                .append("music_recommendation_empty_results_total ").append(emptyResults).append('\n')
                 .append("# TYPE ").append(DURATION).append(" histogram\n");
         for (int i = 0; i < BOUNDS_MS.length; i++) {
             output.append(DURATION).append("_bucket{le=\"").append(BOUNDS_MS[i] / 1000.0)

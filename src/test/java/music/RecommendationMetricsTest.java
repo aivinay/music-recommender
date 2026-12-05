@@ -7,8 +7,8 @@ public final class RecommendationMetricsTest {
         long totalNanos = 0;
         for (int bound : bounds) {
             long nanos = bound * 1_000_000L;
-            metrics.record(200, nanos);
-            metrics.record(400, nanos + 1);
+            metrics.record(200, 1, nanos);
+            metrics.record(400, 0, nanos + 1);
             totalNanos += 2 * nanos + 1;
         }
         var lines = metrics.render(0, 0).lines().toList();
