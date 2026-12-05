@@ -4,7 +4,8 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
-import java.net.URLDecoder;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -93,11 +94,11 @@ final class RecommendationServer implements AutoCloseable {
                 for (String field : query.split("&")) {
                     if (field.isEmpty()) continue;
                     String[] parts = field.split("=", 2);
-                    String name = URLDecoder.decode(parts[0], StandardCharsets.UTF_8);
+                    String name = decodeQueryComponent(parts[0]);
                     if (!name.equals("seed-track") && !seen.add(name)) {
                         throw new IllegalArgumentException("Duplicate query parameter '" + name + "'");
                     }
-                    String value = parts.length == 2 ? URLDecoder.decode(parts[1], StandardCharsets.UTF_8) : "";
+                    String value = parts.length == 2 ? decodeQueryComponent(parts[1]) : "";
                     switch (name) {
                         case "user" -> user = MusicData.parseRecommendationListener(value);
                         case "seed-track" -> seeds.add(value);
@@ -117,6 +118,33 @@ final class RecommendationServer implements AutoCloseable {
         metrics.record(status, System.nanoTime() - started);
         exchange.getResponseHeaders().set("Cache-Control", "no-store");
         reply(exchange, status, result);
+    }
+
+    private static String decodeQueryComponent(String raw) {
+        if (raw.indexOf('%') < 0) return raw.replace('+', ' ');
+        StringBuilder decoded = new StringBuilder(raw.length());
+        ByteBuffer bytes = ByteBuffer.allocate(raw.length() / 3);
+        var utf8 = StandardCharsets.UTF_8.newDecoder();
+        for (int i = 0; i < raw.length();) {
+            char c = raw.charAt(i);
+            if (c != '%') {
+                decoded.append(c == '+' ? ' ' : c);
+                i++;
+                continue;
+            }
+            // The request URI has already checked the syntax of each percent escape.
+            bytes.clear();
+            do {
+                bytes.put((byte) Integer.parseInt(raw, i + 1, i + 3, 16));
+                i += 3;
+            } while (i < raw.length() && raw.charAt(i) == '%');
+            try {
+                decoded.append(utf8.decode(bytes.flip()));
+            } catch (CharacterCodingException error) {
+                throw new IllegalArgumentException("Query parameter contains invalid UTF-8", error);
+            }
+        }
+        return decoded.toString();
     }
 
     private static int parseInteger(String parameter, String value) {

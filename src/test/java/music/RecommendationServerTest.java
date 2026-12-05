@@ -29,6 +29,10 @@ public final class RecommendationServerTest {
             assertBadRequest(client, server.port(), "?user=maya&bad%22name=x", "Unknown query parameter 'bad\\\"name'");
             assertMetrics(client, server.port(), 2, 2, 14, 24);
             assertMetrics(client, server.port(), 2, 2, 14, 24);
+            for (String query : List.of("?user=Andr%E9", "?user=new&%E9=x")) {
+                assertBadRequest(client, server.port(), query, "Query parameter contains invalid UTF-8");
+            }
+            assertMetrics(client, server.port(), 2, 4, 14, 24);
             for (String repeated : List.of("limit=1&limit=3", "limit=3&limit=1", "limit=1&%6cimit=1")) {
                 assertBadRequest(client, server.port(), "?user=maya&" + repeated, "Duplicate query parameter 'limit'");
             }
@@ -136,7 +140,8 @@ public final class RecommendationServerTest {
         var favorite = new Track("z", "Favorite", "Artist", "Jazz");
         var history = List.of(new Listening("regular listener", "a", 1), new Listening("regular listener", "z", 9));
         var model = new Recommender(new MusicData(List.of(first, favorite), history));
-        try (var server = RecommendationServer.start(model, 0, 1, Map.of("hidden", Set.of("a", "z")))) {
+        try (var server = RecommendationServer.start(model, 0, 1, Map.of(
+                "hidden", Set.of("a", "z"), "André", Set.of("z"), "A + �", Set.of("z")))) {
             var client = HttpClient.newHttpClient();
             var newcomer = request(client, server.port(), "?user=new").get();
             assertRanking(newcomer, List.of(new Recommender.Recommendation(
@@ -144,6 +149,10 @@ public final class RecommendationServerTest {
 
             var hidden = request(client, server.port(), "?user=hidden").get();
             assertRanking(hidden, List.of());
+            for (String name : List.of("Andr%C3%A9", "A+%2B+%EF%BF%BD")) {
+                assertRanking(request(client, server.port(), "?user=" + name).get(),
+                        model.recommend("new", 1, Integer.MAX_VALUE, Set.of("z")));
+            }
             var regular = request(client, server.port(), "?user=regular%20listener").get();
             assertRanking(regular, List.of());
         }
