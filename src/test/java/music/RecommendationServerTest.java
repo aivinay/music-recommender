@@ -109,6 +109,7 @@ public final class RecommendationServerTest {
             throw new AssertionError("Unexpected HEAD readiness response: " + head);
         }
         var version = send(client, HttpRequest.newBuilder(uri.resolve("/version")).build()).get();
+        assertNoStore(version);
         if (version.statusCode() != 200 || !version.body().equals("{\"revision\":\"unknown\"}")
                 || !version.headers().firstValue("Content-Type").orElse("").startsWith("application/json")) {
             throw new AssertionError("Unexpected classpath version response: " + version + " " + version.body());
