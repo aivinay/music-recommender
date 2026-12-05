@@ -161,7 +161,16 @@ Both options apply only to this request. Each favorite must be a catalog track I
 
 Successful `GET /recommendations` responses and query validation errors include `Cache-Control: no-store` so HTTP caches do not retain listener-specific results or errors.
 
-Use the listener ID as it appears in the loaded dataset. Listener IDs must fit in one TSV field. The recommendation CLI and HTTP API reject tabs, carriage returns, line feeds, and leading or trailing whitespace. Interior spaces are valid. Quote the ID in the shell or encode a space as `%20` in the URL.
+Use the listener ID as it appears in the loaded dataset. Listener IDs must fit in one TSV field. The recommendation CLI and HTTP API reject tabs, carriage returns, line feeds, and leading or trailing whitespace. Interior spaces are valid.
+
+For a listener such as `André + Co`, pass the UTF-8 ID to curl as a quoted value. Use the server URL from the second terminal above.
+
+```sh
+listener='André + Co'
+curl -fsS --get --data-urlencode "user=$listener" "$base_url/recommendations"
+```
+
+Curl encodes the literal plus as `%2B`. A bare `+` in the query represents a space, so it can select a different listener. Malformed UTF-8 in a query parameter returns HTTP 400 with `{"error":"Query parameter contains invalid UTF-8"}`.
 
 If a parameter name is misspelled, the service returns HTTP 400 with a JSON error. For example, `limti=1` produces `{"error":"Unknown query parameter 'limti'"}`. Correct it to `limit=1` and retry. Supply `user`, `limit`, and `max-per-artist` at most once each. Repeating one returns HTTP 400 and names the duplicate. Only `seed-track` may repeat.
 
