@@ -236,6 +236,11 @@ public final class Main {
                 try {
                     var server = RecommendationServer.start(new Recommender(data), port, limit, hidden);
                     out.println("Listening on http://127.0.0.1:" + server.port());
+                    if (out.checkError()) {
+                        server.close();
+                        err.println("Could not write the HTTP server startup URL to stdout");
+                        return 1;
+                    }
                     return 0;
                 } catch (IOException e) {
                     err.println("Could not start HTTP server on 127.0.0.1:" + port + ": " + e.getMessage());

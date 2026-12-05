@@ -4,6 +4,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -30,6 +32,7 @@ public final class MainTest {
         check(repeatedLimit.status() == 2 && repeatedLimit.out().isEmpty()
                 && repeatedLimit.err().contains("Duplicate option: --limit"), "Reject repeated limit");
         testReportWriteFailure();
+        testStartupOutputFailure();
         testOccupiedPort();
         testFavoriteTracks();
         String events = "examples/chronological-plays.tsv";
@@ -173,6 +176,25 @@ public final class MainTest {
                 check(status == 1 && diagnostics.toString(StandardCharsets.UTF_8).contains("stdout"),
                         "Report output failure for " + String.join(" ", args));
             }
+        }
+    }
+
+    private static void testStartupOutputFailure() throws IOException {
+        var announcement = new ByteArrayOutputStream() {
+            @Override public void flush() throws IOException {
+                throw new IOException("flush failed");
+            }
+        };
+        var diagnostics = new ByteArrayOutputStream();
+        int status = Main.run(new String[]{"serve", "--port", "0"},
+                new PrintStream(announcement), new PrintStream(diagnostics));
+        check(status == 1 && diagnostics.toString().contains("stdout"), "Failed startup announcement");
+        String prefix = "Listening on http://127.0.0.1:";
+        String line = announcement.toString().strip();
+        check(line.startsWith(prefix), "Startup announcement includes the loopback port");
+        int port = Integer.parseInt(line.substring(prefix.length()));
+        try (var socket = new ServerSocket()) {
+            socket.bind(new InetSocketAddress("127.0.0.1", port));
         }
     }
 
