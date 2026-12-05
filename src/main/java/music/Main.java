@@ -62,7 +62,7 @@ public final class Main {
 
         if (args.length == 1 && args[0].equals("--version")) {
             out.println(revision());
-            return 0;
+            return reportStatus(out, err);
         }
 
         try {

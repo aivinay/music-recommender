@@ -162,6 +162,7 @@ public final class MainTest {
                 }
             };
             for (String[] args : new String[][]{
+                    {"--version"},
                     {"recommend", "maya", "--format", "json"}, {"evaluate", "--format", "json"},
                     {"validate", "--format", "json"},
                     {"validate", "--events", "examples/chronological-plays.tsv", "--format", "json"},
