@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
 set -eu
 
-expected_revision=${3:-$("$1" -jar "$2" --version)}
+if (( $# >= 3 )); then
+    expected_revision=$3
+    if [[ -z "$expected_revision" ]]; then
+        echo "Expected revision must not be empty" >&2
+        exit 2
+    fi
+else
+    expected_revision=$("$1" -jar "$2" --version)
+fi
 log=$(mktemp)
 "$1" -jar "$2" serve --port 0 >"$log" 2>&1 &
 server_pid=$!

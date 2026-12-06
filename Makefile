@@ -39,6 +39,9 @@ test: build
 	@python3 src/test/sh/feedback-large.py "$(JAVA)" "$(ARTIFACT)"
 	@bash src/test/sh/feedback-write-failure.sh "$(JAVA)" "$(ARTIFACT)"
 	@bash src/test/sh/packaged-readiness.sh "$(JAVA)" "$(ARTIFACT)"
+	@set -eu; if message=$$(bash src/test/sh/packaged-readiness.sh "$(JAVA)" "$(ARTIFACT)" "" 2>&1); then \
+		echo "Readiness check accepted an empty expected revision" >&2; exit 1; \
+	fi; test "$$message" = "Expected revision must not be empty"
 	@bash src/test/sh/reproducible-jar.sh "$(MAKE)" "$(JAVAC)" "$(JAR)" "$(ARTIFACT)"
 	@if command -v git >/dev/null; then bash src/test/sh/source-revision.sh; fi
 
