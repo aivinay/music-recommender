@@ -69,7 +69,17 @@ sha256sum -c music-recommender.jar.sha256
 java -jar music-recommender.jar --version
 ```
 
-The checksum should report `OK` for the JAR, `build-info.txt`, each example TSV, and all three demo JSON files. Open `build-info.txt` in the extracted directory to find the source SHA and the publishing JVM’s vendor, full runtime version, operating system, and architecture. Use these values when selecting a toolchain for a rebuild. Compare the printed revision with the full commit SHA linked from the run. On macOS, use `shasum -a 256 -c music-recommender.jar.sha256` for the checksum.
+The checksum should report `OK` for the JAR, `packaged-readiness.sh`, `build-info.txt`, each example TSV, and all three demo JSON files. Open `build-info.txt` in the extracted directory to find the source SHA and the publishing JVM’s vendor, full runtime version, operating system, and architecture. Use these values when selecting a toolchain for a rebuild. Compare the printed revision with the full commit SHA linked from the run. On macOS, use `shasum -a 256 -c music-recommender.jar.sha256` for the checksum.
+
+To check HTTP startup, stay in the extracted directory with the bundled `examples/` folder in place. The check uses Java 17 or newer, Bash, curl, Python 3, and standard Unix utilities. Copy the full commit SHA linked from the selected Actions run and paste it at the prompt.
+
+```sh
+printf 'Expected commit SHA: '
+IFS= read -r expected_sha && test -n "$expected_sha" &&
+    bash packaged-readiness.sh java music-recommender.jar "$expected_sha"
+```
+
+The script starts a temporary loopback server, checks `/ready`, compares `/version` with the supplied SHA, and stops the server. Success is silent and returns exit status 0. A mismatch returns a nonzero status and prints both revisions in the diagnostic `Packaged HTTP revision … differs from expected revision …`.
 
 To reproduce `reports/maya.json`, run this command from the extracted directory using the included catalog and listening history.
 
