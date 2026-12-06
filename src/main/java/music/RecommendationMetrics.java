@@ -22,7 +22,7 @@ final class RecommendationMetrics {
         }
     }
 
-    synchronized String render(int tracks, int listeningRows) {
+    synchronized String render(int tracks, int listeningRows, int listeners) {
         var output = new StringBuilder();
         output.append("# TYPE music_recommendation_requests_total counter\n")
                 .append("music_recommendation_requests_total{status=\"200\"} ").append(successful).append('\n')
@@ -41,6 +41,8 @@ final class RecommendationMetrics {
                 .append("# TYPE music_catalog_tracks gauge\n")
                 .append("music_catalog_tracks ").append(tracks).append('\n')
                 .append("# TYPE music_listening_rows gauge\n")
-                .append("music_listening_rows ").append(listeningRows).append('\n').toString();
+                .append("music_listening_rows ").append(listeningRows).append('\n')
+                .append("# TYPE music_history_listeners gauge\n")
+                .append("music_history_listeners ").append(listeners).append('\n').toString();
     }
 }

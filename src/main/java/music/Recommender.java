@@ -37,6 +37,10 @@ public final class Recommender {
         return catalog.size();
     }
 
+    int listenerCount() {
+        return listeners.size();
+    }
+
     int listeningRowCount() {
         return listeningRows;
     }
