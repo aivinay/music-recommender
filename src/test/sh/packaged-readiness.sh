@@ -43,6 +43,20 @@ expected = sys.argv[1]
 if actual != expected:
     sys.exit(f"Packaged HTTP revision {actual!r} differs from expected revision {expected!r}")
 ' "$expected_revision" <<< "$version"
+            if (( $# >= 4 )); then
+                ranking=$(curl --noproxy '*' -fsS --max-time 3 --write-out '\n%{http_code}' \
+                    "http://127.0.0.1:$port/recommendations?user=maya&limit=3")
+                if [[ ${ranking##*$'\n'} != 200 ]]; then
+                    echo "Expected HTTP 200 for Maya's recommendations" >&2
+                    exit 1
+                fi
+                if ! jq -es --slurpfile expected "$4" \
+                    'length == 1 and (.[0] | type) == "object" and . == $expected' \
+                    <<< "${ranking%$'\n'*}" > /dev/null; then
+                    echo "HTTP recommendation report differs from $4 or is invalid" >&2
+                    exit 1
+                fi
+            fi
             exit 0
         fi
     fi

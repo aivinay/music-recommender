@@ -72,9 +72,9 @@ jobs:
           grep -E '^os\.name = .+' build-info.txt
           java -jar music-recommender.jar recommend maya --limit 1 > ranking.tsv
           test "$(cut -f1,2 ranking.tsv | sed -n '2p')" = $'1\tt03'
-      - name: Check HTTP readiness and revision from the downloaded package
+      - name: Check HTTP readiness, revision, and demo ranking from the downloaded package
         timeout-minutes: 1
-        run: bash packaged-readiness.sh java music-recommender.jar "$GITHUB_SHA"
+        run: bash packaged-readiness.sh java music-recommender.jar "$GITHUB_SHA" reports/maya.json
       - name: Validate the downloaded demo datasets
         run: |
           java -jar music-recommender.jar validate --format json > server-data.json
