@@ -32,8 +32,8 @@ jobs:
           java -jar music-recommender.jar evaluate --limit 3 --format json > reports/aggregate.json
           java -jar music-recommender.jar evaluate --limit 3 --format json \
             --events examples/chronological-plays.tsv --cutoff 2026-01-01T00:00:00Z > reports/chronological.json
-          cp ../src/test/sh/packaged-readiness.sh .
-          sha256sum music-recommender.jar packaged-readiness.sh build-info.txt examples/*.tsv reports/*.json > music-recommender.jar.sha256
+          cp ../src/test/sh/packaged-readiness.sh ../docs/QUICKSTART.md .
+          sha256sum music-recommender.jar QUICKSTART.md packaged-readiness.sh build-info.txt examples/*.tsv reports/*.json > music-recommender.jar.sha256
       - name: Upload the demo package
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.java == '17'
         uses: actions/upload-artifact@v7
@@ -42,6 +42,7 @@ jobs:
           path: |
             build/music-recommender.jar
             build/music-recommender.jar.sha256
+            build/QUICKSTART.md
             build/packaged-readiness.sh
             build/build-info.txt
             build/examples/*.tsv
@@ -64,6 +65,7 @@ jobs:
       - name: Verify the downloaded JAR
         run: |
           sha256sum -c music-recommender.jar.sha256
+          test -s QUICKSTART.md && test -r QUICKSTART.md
           test "$(java -jar music-recommender.jar --version)" = "$GITHUB_SHA"
           grep -Fx "source.sha = $GITHUB_SHA" build-info.txt
           grep -Fx 'java.vendor = Eclipse Adoptium' build-info.txt

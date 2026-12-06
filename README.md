@@ -69,7 +69,7 @@ sha256sum -c music-recommender.jar.sha256
 java -jar music-recommender.jar --version
 ```
 
-The checksum should report `OK` for the JAR, `packaged-readiness.sh`, `build-info.txt`, each example TSV, and all three demo JSON files. Open `build-info.txt` in the extracted directory to find the source SHA and the publishing JVM’s vendor, full runtime version, operating system, and architecture. Use these values when selecting a toolchain for a rebuild. Compare the printed revision with the full commit SHA linked from the run. On macOS, use `shasum -a 256 -c music-recommender.jar.sha256` for the checksum.
+The checksum should report `OK` for the JAR, the offline guide `QUICKSTART.md`, `packaged-readiness.sh`, `build-info.txt`, each example TSV, and all three demo JSON files. Open `build-info.txt` in the extracted directory to find the source SHA and the publishing JVM’s vendor, full runtime version, operating system, and architecture. Use these values when selecting a toolchain for a rebuild. Compare the printed revision with the full commit SHA linked from the run. On macOS, use `shasum -a 256 -c music-recommender.jar.sha256` for the checksum.
 
 To check HTTP startup, stay in the extracted directory with the bundled `examples/` folder in place. The check uses Java 17 or newer, Bash, curl, Python 3, and standard Unix utilities. Copy the full commit SHA linked from the selected Actions run and paste it at the prompt.
 
