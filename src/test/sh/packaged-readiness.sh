@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eu
 
-expected_revision=$("$1" -jar "$2" --version)
+expected_revision=${3:-$("$1" -jar "$2" --version)}
 log=$(mktemp)
 "$1" -jar "$2" serve --port 0 >"$log" 2>&1 &
 server_pid=$!
@@ -33,7 +33,7 @@ import json, sys
 actual = json.load(sys.stdin)["revision"]
 expected = sys.argv[1]
 if actual != expected:
-    sys.exit(f"Packaged HTTP revision {actual!r} differs from CLI revision {expected!r}")
+    sys.exit(f"Packaged HTTP revision {actual!r} differs from expected revision {expected!r}")
 ' "$expected_revision" <<< "$version"
             exit 0
         fi

@@ -32,7 +32,8 @@ jobs:
           java -jar music-recommender.jar evaluate --limit 3 --format json > reports/aggregate.json
           java -jar music-recommender.jar evaluate --limit 3 --format json \
             --events examples/chronological-plays.tsv --cutoff 2026-01-01T00:00:00Z > reports/chronological.json
-          sha256sum music-recommender.jar build-info.txt examples/*.tsv reports/*.json > music-recommender.jar.sha256
+          cp ../src/test/sh/packaged-readiness.sh .
+          sha256sum music-recommender.jar packaged-readiness.sh build-info.txt examples/*.tsv reports/*.json > music-recommender.jar.sha256
       - name: Upload the demo package
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.java == '17'
         uses: actions/upload-artifact@v7
@@ -41,6 +42,7 @@ jobs:
           path: |
             build/music-recommender.jar
             build/music-recommender.jar.sha256
+            build/packaged-readiness.sh
             build/build-info.txt
             build/examples/*.tsv
             build/reports/*.json
@@ -70,6 +72,9 @@ jobs:
           grep -E '^os\.name = .+' build-info.txt
           java -jar music-recommender.jar recommend maya --limit 1 > ranking.tsv
           test "$(cut -f1,2 ranking.tsv | sed -n '2p')" = $'1\tt03'
+      - name: Check HTTP readiness and revision from the downloaded package
+        timeout-minutes: 1
+        run: bash packaged-readiness.sh java music-recommender.jar "$GITHUB_SHA"
       - name: Validate the downloaded demo datasets
         run: |
           java -jar music-recommender.jar validate --format json > server-data.json
