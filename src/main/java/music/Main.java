@@ -27,7 +27,7 @@ public final class Main {
               evaluate          Compare personalized and popularity rankings
 
             Options:
-              --listener=ID     Literal listener ID in place of USER for recommend
+              --listener=ID     Literal listener ID for recommend, hide, or unhide
               --limit N         Maximum recommendations (default 5)
               --seed-track ID   Favorite track for recommend (repeatable)
               --max-per-artist N  Maximum tracks per artist for recommend (default unlimited)
@@ -75,7 +75,7 @@ public final class Main {
                 case "recommend", "hide", "unhide" -> {
                     if (args.length < 2) throw new IllegalArgumentException(args[0] + " requires a listener ID");
                     user = args[next++];
-                    if (args[0].equals("recommend") && user.startsWith("--listener=")) {
+                    if (user.startsWith("--listener=")) {
                         user = user.substring("--listener=".length());
                     } else if (user.isBlank() || user.startsWith("--")) {
                         throw new IllegalArgumentException(args[0] + " requires a listener ID");

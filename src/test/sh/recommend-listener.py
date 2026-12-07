@@ -43,6 +43,21 @@ with tempfile.TemporaryDirectory() as directory:
                   "--tracks", catalog, "--listens", listens]
         assert json.loads(subprocess.check_output(lookup, timeout=10)) == {"recommendations": []}
 
+    listens.write_text("user_id\ttrack_id\tplays\n")
+    feedback.write_text("user_id\ttrack_id\n")
+    options = ["--tracks", catalog, "--feedback", feedback]
+    lookup = [*command, "--listener=--help", "--listens", listens, "--format", "json", *options]
+    original = json.loads(subprocess.check_output(lookup, timeout=10))
+    assert [pick["id"] for pick in original["recommendations"]] == ["x"]
+    for action in ("hide", "unhide"):
+        for _ in range(2):
+            subprocess.run([*command[:-1], action, "--listener=--help", "x", *options], check=True, timeout=10)
+        hidden = action == "hide"
+        assert feedback.read_text() == "user_id\ttrack_id\n" + ("--help\tx\n" if hidden else "")
+        assert json.loads(subprocess.check_output(lookup, timeout=10)) == (
+            {"recommendations": []} if hidden else original)
+        assert json.loads(subprocess.check_output([*args, "--feedback", feedback], timeout=10)) == original
+
 assert "Usage:" in subprocess.check_output([*command, "--help"], text=True)
 for invalid_args in ([], ["--maya"], ["--listener="]):
     result = subprocess.run([*command, *invalid_args], capture_output=True, timeout=10)
