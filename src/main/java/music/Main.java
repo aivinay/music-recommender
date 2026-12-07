@@ -30,7 +30,7 @@ public final class Main {
               --track=ID        Literal track ID for hide or unhide
               --listener=ID     Literal listener ID for recommend, hide, or unhide
               --limit N         Maximum recommendations (default 5)
-              --seed-track ID   Favorite track for recommend (repeatable)
+              --seed-track ID   Favorite track for recommend (repeatable, also --seed-track=ID)
               --max-per-artist N  Maximum tracks per artist for recommend (default unlimited)
               --port N          HTTP port for serve (default 8080, 0 for ephemeral)
               --tracks FILE     Track catalog (default examples/tracks.tsv)
@@ -111,6 +111,11 @@ public final class Main {
             Set<String> seenOptions = new HashSet<>();
             while (next < args.length) {
                 String option = args[next++];
+                String value = null;
+                if (option.startsWith("--seed-track=")) {
+                    value = option.substring("--seed-track=".length());
+                    option = "--seed-track";
+                }
                 if (!option.equals("--seed-track") && !seenOptions.add(option)) {
                     throw new IllegalArgumentException("Duplicate option: " + option);
                 }
@@ -119,10 +124,12 @@ public final class Main {
                     coverage = true;
                     continue;
                 }
-                if (next == args.length || args[next].startsWith("--")) {
-                    throw new IllegalArgumentException("missing value for " + option);
+                if (value == null) {
+                    if (next == args.length || args[next].startsWith("--")) {
+                        throw new IllegalArgumentException("missing value for " + option);
+                    }
+                    value = args[next++];
                 }
-                String value = args[next++];
                 if (feedbackTrack != null && !option.equals("--tracks") && !option.equals("--feedback")) {
                     throw new IllegalArgumentException("Unsupported " + args[0] + " option: " + option);
                 }

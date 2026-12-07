@@ -61,6 +61,14 @@ with tempfile.TemporaryDirectory() as directory:
             assert json.loads(subprocess.check_output([*args, "--feedback", feedback], timeout=10)) == original
 
 
+    catalog.write_text("id\ttitle\tartist\tgenre\n--help\tFirst\tArtist\tJazz\nx\tSecond\tArtist\tJazz\ny\tThird\tArtist\tJazz\n")
+    seeded = json.loads(subprocess.check_output([*args, "--seed-track=--help", "--seed-track", "x"], timeout=10))
+    assert [pick["id"] for pick in seeded["recommendations"]] == ["y"]
+    unknown = subprocess.run([*args, "--seed-track=--absent"], capture_output=True, timeout=10)
+    assert unknown.returncode == 2 and b"Unknown seed track ID '--absent'" in unknown.stderr
+    missing = subprocess.run([*args, "--seed-track", "--limit", "1"], capture_output=True, timeout=10)
+    assert missing.returncode == 2 and b"missing value for --seed-track" in missing.stderr
+
 assert "Usage:" in subprocess.check_output([*command, "--help"], text=True)
 for invalid_args in ([], ["--maya"], ["--listener="]):
     result = subprocess.run([*command, *invalid_args], capture_output=True, timeout=10)
