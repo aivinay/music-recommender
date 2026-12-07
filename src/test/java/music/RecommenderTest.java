@@ -213,6 +213,15 @@ public final class RecommenderTest {
         equal(List.of(), model(List.of(), List.of()).recommend("new", 2));
         equal(List.of(), model(List.of(SEED), List.of(new Listening("me", "seed", 1)))
                 .recommend("me", 3));
+        var partial = model(List.of(SEED, HIT), List.of(new Listening("me", "seed", 1)));
+        equal(List.of(), partial.recommend("me", 2, 2, Set.of(), List.of("hit")));
+        equal(List.of("hit"), ids(partial.recommend("me", 2)));
+        try {
+            partial.recommend("me", 2, 2, Set.of(), List.of("hit", "missing"));
+            throw new AssertionError("Accepted an unknown seed after the last unheard track");
+        } catch (IllegalArgumentException expected) {
+            equal("Unknown seed track ID 'missing'", expected.getMessage());
+        }
         try {
             emptyHistory.recommend("new", 0);
             throw new AssertionError("Accepted a zero limit");

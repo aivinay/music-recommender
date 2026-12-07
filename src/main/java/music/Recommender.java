@@ -112,6 +112,7 @@ public final class Recommender {
         }
 
         Map<String, Double> heard = profileWithSeeds(userId, seedTrackIds);
+        if (heard.size() == catalog.size()) return List.of();
         if (heard.isEmpty()) {
             return selectRanked(popularityRanking, limit, maxPerArtist, hiddenTrackIds);
         }
