@@ -20,6 +20,7 @@ public final class RecommenderTest {
         personalizedTopKMatchesFullRanking();
         limitsTracksPerArtist();
         excludesHiddenTracks();
+        combinesHistorySeedsAndHiddenTracks();
         matchesGenreAndArtist();
         preservesDisplayLabels();
         accountsForRepeatListens();
@@ -150,6 +151,18 @@ public final class RecommenderTest {
             throw new AssertionError("Accepted an unknown hidden track");
         } catch (IllegalArgumentException expected) {
             equal(true, expected.getMessage().contains("missing"));
+        }
+    }
+
+    private static void combinesHistorySeedsAndHiddenTracks() {
+        var engine = model(List.of(SEED, HIT, GENRE), List.of(new Listening("me", "seed", 1)));
+        equal(List.of(), engine.recommend("me", 2, 1, Set.of("genre"), List.of("hit")));
+        equal(List.of("genre"), ids(engine.recommend("me", 2, 1, Set.of("seed", "hit"), List.of("hit"))));
+        try {
+            engine.recommend("me", 2, 1, Set.of("seed", "hit", "genre"), List.of("missing"));
+            throw new AssertionError("Accepted an unknown seed when all tracks were hidden");
+        } catch (IllegalArgumentException expected) {
+            equal("Unknown seed track ID 'missing'", expected.getMessage());
         }
     }
 

@@ -112,7 +112,7 @@ public final class Recommender {
         }
 
         Map<String, Double> heard = profileWithSeeds(userId, seedTrackIds);
-        if (heard.size() == catalog.size()) return List.of();
+        if (allTracksExcluded(heard.keySet(), hiddenTrackIds)) return List.of();
         if (heard.isEmpty()) {
             return selectRanked(popularityRanking, limit, maxPerArtist, hiddenTrackIds);
         }
@@ -171,6 +171,16 @@ public final class Recommender {
         if (favorites.isEmpty()) return selected;
         return selected.stream().map(pick -> pick.reason().equals(PEER_REASON)
                 ? explainPeerPick(pick, userId, heard, favorites) : pick).toList();
+    }
+
+    private boolean allTracksExcluded(Set<String> heard, Set<String> hidden) {
+        int unheard = catalog.size() - heard.size();
+        if (unheard == 0 || hidden.size() == catalog.size()) return true;
+        if (hidden.size() < unheard) return false;
+        for (String id : hidden) {
+            if (!heard.contains(id)) unheard--;
+        }
+        return unheard == 0;
     }
 
     private Recommendation explainPeerPick(Recommendation pick, String user, Map<String, Double> profile,
