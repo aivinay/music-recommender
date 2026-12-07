@@ -222,6 +222,8 @@ java -jar build/music-recommender.jar hide --listener=--help t04 --feedback exam
 java -jar build/music-recommender.jar unhide --listener=--help t04 --feedback example-feedback.tsv
 ```
 
+For a catalog track whose ID starts with two hyphens, put `--track=ID` in the track position. For example, `hide maya --track=--help --feedback example-feedback.tsv` hides the track named `--help` for Maya. Use the same arguments with `unhide` to restore it.
+
 If the feedback directory is missing, create its parent directory and retry the same command. For example, run `mkdir -p state` before using `--feedback state/feedback.tsv`. The first successful hide creates the file.
 
 Maya's list skips *Paper Constellation* and fills the slot with the next eligible track. Other listeners can still receive it. Run `unhide maya t04 --feedback example-feedback.tsv` with the same JAR to restore the track. Its rank still depends on Maya’s listening history. Repeating either command is safe.

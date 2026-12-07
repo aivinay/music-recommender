@@ -27,6 +27,7 @@ public final class Main {
               evaluate          Compare personalized and popularity rankings
 
             Options:
+              --track=ID        Literal track ID for hide or unhide
               --listener=ID     Literal listener ID for recommend, hide, or unhide
               --limit N         Maximum recommendations (default 5)
               --seed-track ID   Favorite track for recommend (repeatable)
@@ -83,10 +84,13 @@ public final class Main {
                     if (args[0].equals("recommend")) {
                         user = MusicData.parseRecommendationListener(user);
                     } else {
-                        if (next == args.length || args[next].startsWith("--")) {
+                        if (next == args.length) throw new IllegalArgumentException(args[0] + " requires a track ID");
+                        feedbackTrack = args[next++];
+                        if (feedbackTrack.startsWith("--track=")) {
+                            feedbackTrack = feedbackTrack.substring("--track=".length());
+                        } else if (feedbackTrack.startsWith("--")) {
                             throw new IllegalArgumentException(args[0] + " requires a track ID");
                         }
-                        feedbackTrack = args[next++];
                     }
                 }
                 case "serve", "validate", "evaluate" -> { }
