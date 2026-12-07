@@ -173,7 +173,7 @@ Both options apply only to this request. Each favorite must be a catalog track I
 
 Successful `GET /recommendations` responses and query validation errors include `Cache-Control: no-store` so HTTP caches do not retain listener-specific results or errors.
 
-Use the listener ID as it appears in the loaded dataset. Listener IDs must fit in one TSV field. The recommendation CLI and HTTP API reject tabs, carriage returns, line feeds, and leading or trailing whitespace. Interior spaces are valid.
+Use the listener ID as it appears in the loaded dataset. For a recommendation CLI lookup where the ID starts with two hyphens, use `--listener=ID` in the listener position. For example, `java -jar build/music-recommender.jar recommend --listener=--help --limit 1 --format json` ranks tracks for the listener named `--help`. Listener IDs must fit in one TSV field. The recommendation CLI and HTTP API reject tabs, carriage returns, line feeds, and leading or trailing whitespace. Interior spaces are valid.
 
 For a listener such as `André + Co`, pass the UTF-8 ID to curl as a quoted value. Use the server URL from the second terminal above.
 

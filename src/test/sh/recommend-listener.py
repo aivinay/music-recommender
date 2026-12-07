@@ -36,3 +36,14 @@ with tempfile.TemporaryDirectory() as directory:
     assert json.loads(subprocess.check_output([*args, "--feedback", feedback])) == {"recommendations": []}
     invalid = subprocess.run([*args, "--seed-track", "absent"], capture_output=True)
     assert invalid.returncode == 2 and not invalid.stdout and b"absent" in invalid.stderr
+
+    for listener in ("--maya", "--help"):
+        listens.write_text(f"user_id\ttrack_id\tplays\n{listener}\tx\t1\n")
+        lookup = [*command, f"--listener={listener}", "--limit", "1", "--format", "json",
+                  "--tracks", catalog, "--listens", listens]
+        assert json.loads(subprocess.check_output(lookup, timeout=10)) == {"recommendations": []}
+
+assert "Usage:" in subprocess.check_output([*command, "--help"], text=True)
+for invalid_args in ([], ["--maya"], ["--listener="]):
+    result = subprocess.run([*command, *invalid_args], capture_output=True, timeout=10)
+    assert result.returncode == 2 and not result.stdout, result
