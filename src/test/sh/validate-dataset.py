@@ -89,10 +89,19 @@ with tempfile.TemporaryDirectory() as directory:
         assert f"{history}:{line}: {diagnostic}" in invalid.stderr, invalid.stderr
 
     feedback = Path(directory) / "feedback.tsv"
+    for count in (0, 2):
+        feedback.write_text("user_id\ttrack_id\n" + "maya\tt01\n" * count)
+        args = ("--feedback", feedback, "--feedback-count")
+        assert summary(*args) == {"tracks": 14, "listeningRows": 24, "feedbackRows": count}
+        report = validate(*args)
+        assert report.returncode == 0 and report.stdout.splitlines()[-1] == f"Feedback rows: {count}"
+    assert validate("--feedback-count").returncode == 2
     history.write_text("user_id\ttrack_id\tplays\nmaya\tmissing\t1\n")
     feedback.write_text("user_id\ttrack_id\nmaya\tt01\n")
     assert validate("--feedback", feedback).returncode == 0
     feedback.write_text("user_id\ttrack_id\nmaya\tmissing\n")
+    invalid = validate("--feedback", feedback, "--feedback-count", "--format", "json")
+    assert invalid.returncode == 1 and not invalid.stdout and f"{feedback}:2:" in invalid.stderr
     for option, path in [("--listens", history), ("--feedback", feedback)]:
         original = path.read_bytes()
         invalid = validate(option, path)
@@ -121,6 +130,8 @@ with tempfile.TemporaryDirectory() as directory:
     result = with_feedback("validate", "--format", "json")
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {"tracks": 14, "listeningRows": 24}
+    result = with_feedback("validate", "--feedback-count", "--format", "json")
+    assert result.returncode == 0 and json.loads(result.stdout)["feedbackRows"] == 400_000
     for listener in ["new", "other"]:
         result = with_feedback("recommend", listener, "--limit", "14")
         assert result.returncode == 0, result.stderr

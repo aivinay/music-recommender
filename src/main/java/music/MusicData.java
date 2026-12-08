@@ -145,17 +145,17 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         return Map.copyOf(hidden);
     }
 
-    static void validateFeedback(Path feedback, List<Track> catalog) throws IOException {
-        forEachFeedback(feedback, catalog, row -> {});
+    static long validateFeedback(Path feedback, List<Track> catalog) throws IOException {
+        return forEachFeedback(feedback, catalog, row -> {});
     }
 
-    private static void forEachFeedback(Path feedback, List<Track> catalog, RowConsumer<UserTrack> consume)
+    private static long forEachFeedback(Path feedback, List<Track> catalog, RowConsumer<UserTrack> consume)
             throws IOException {
         Set<String> trackIds = new HashSet<>();
         for (Track track : catalog) {
             trackIds.add(track.id());
         }
-        forEachRow(feedback, "user_id\ttrack_id", fields -> {
+        return forEachRow(feedback, "user_id\ttrack_id", fields -> {
             if (!trackIds.contains(fields[1])) {
                 throw new IllegalArgumentException("Unknown track ID '" + fields[1] + "'");
             }

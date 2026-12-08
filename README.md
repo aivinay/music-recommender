@@ -107,6 +107,8 @@ java -jar build/music-recommender.jar validate --tracks examples/tracks.tsv --li
 
 Add `--feedback FILE` if the deployment uses feedback. For automated preflight checks, add `--format json`. The example returns `{"tracks":14,"listeningRows":24}`. The default is `--format text`. A file error goes to stderr and leaves stdout empty.
 
+To verify the size of a feedback import, run `java -jar build/music-recommender.jar validate --feedback feedback.tsv --feedback-count --format json`. The `feedbackRows` field counts data rows, including repeated listener-track pairs. A header-only file reports zero. Omit `--format json` for a text report.
+
 To check how many distinct catalog tracks appear in the aggregate listening history, run the following command. Compare `tracksWithHistory` with `tracks` to spot a partial import. Multiple listeners playing the same track count once.
 
 ```sh
