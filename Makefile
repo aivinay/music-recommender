@@ -3,6 +3,7 @@ JAVA = java
 JAR = jar
 MAIN_SOURCES := $(wildcard src/main/java/music/*.java)
 TEST_SOURCES := $(wildcard src/test/java/music/*Test.java)
+BENCHMARK_SOURCES := $(wildcard benchmarks/*.java)
 TEST_CLASSES := $(patsubst src/test/java/music/%.java,music.%,$(TEST_SOURCES))
 ifeq ($(origin REVISION), undefined)
 REVISION := $(shell sh scripts/source-revision.sh)
@@ -21,6 +22,9 @@ build:
 	$(JAR) --create --date=2000-01-01T00:00:00Z --manifest build/manifest.mf --file $(ARTIFACT) --main-class music.Main -C build/classes .
 
 test: build
+	rm -rf build/benchmark-classes
+	mkdir -p build/benchmark-classes
+	$(JAVAC) --release 17 -encoding UTF-8 -cp $(ARTIFACT) -d build/benchmark-classes $(BENCHMARK_SOURCES)
 	rm -rf build/test-classes
 	mkdir -p build/test-classes
 	$(JAVAC) --release 17 -encoding UTF-8 -cp build/classes -d build/test-classes $(TEST_SOURCES)
