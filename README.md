@@ -145,6 +145,8 @@ After startup, `curl -fsS "${base_url}/ready"` returns `{"status":"ready"}` when
 
 The `music_catalog_tracks` and `music_listening_rows` gauges report the number of catalog tracks and aggregated listening rows in the running snapshot. A listener who played one track ten times contributes one listening row. The `music_history_listeners` gauge counts each distinct listener ID with at least one row in the loaded history. A header-only history gives zero. Feedback entries and incoming requests do not add listeners to this gauge.
 
+The `music_feedback_exclusions` gauge counts distinct listener-track pairs loaded at startup. Repeated rows for one pair count once. Two listeners hiding the same track count as two exclusions. The gauge is zero when feedback is omitted or the file contains only a header.
+
 Scrape `curl -fsS "${base_url}/metrics"` for recommendation request counts since startup. For example, after two successful recommendation requests and one invalid request:
 
 ```text

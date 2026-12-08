@@ -44,6 +44,7 @@ final class RecommendationServer implements AutoCloseable {
 
     static RecommendationServer start(Recommender model, int port, int defaultLimit,
                                       Map<String, Set<String>> hiddenByListener) throws IOException {
+        long exclusions = hiddenByListener.values().stream().mapToLong(Set::size).sum();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         var service = new RecommendationServer(server);
         String versionJson = "{\"revision\":" + RecommendationJson.quote(Main.revision()) + "}";
@@ -61,7 +62,7 @@ final class RecommendationServer implements AutoCloseable {
                 } else if (path.equals("/metrics")) {
                     exchange.getResponseHeaders().set("Cache-Control", "no-store");
                     reply(exchange, 200, "text/plain; version=0.0.4; charset=utf-8",
-                            service.metrics.render(model.trackCount(), model.listeningRowCount(), model.listenerCount()));
+                            service.metrics.render(model.trackCount(), model.listeningRowCount(), model.listenerCount(), exclusions));
                 } else if (path.equals("/version")) {
                     exchange.getResponseHeaders().set("Cache-Control", "no-store");
                     reply(exchange, 200, versionJson);

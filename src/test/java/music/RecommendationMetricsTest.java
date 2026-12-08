@@ -11,7 +11,7 @@ public final class RecommendationMetricsTest {
             metrics.record(400, 0, nanos + 1);
             totalNanos += 2 * nanos + 1;
         }
-        var lines = metrics.render(0, 0, 0).lines().toList();
+        var lines = metrics.render(0, 0, 0, 0).lines().toList();
         String name = "music_recommendation_duration_seconds";
         for (int i = 0; i < bounds.length; i++) {
             String bucket = name + "_bucket{le=\"" + bounds[i] / 1000.0 + "\"} " + (2 * i + 1);

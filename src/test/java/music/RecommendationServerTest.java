@@ -4,6 +4,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -77,6 +78,7 @@ public final class RecommendationServerTest {
                 assertBadRequest(client, server.port(), "?user=maya&limit=" + limit, "limit requires a positive integer");
             }
         }
+        assertFeedbackGauge();
         assertEscapedTitle();
         assertListenerHistoryExtremes();
     }
@@ -135,6 +137,30 @@ public final class RecommendationServerTest {
                     || !response.headers().firstValue("Content-Type").orElse("").equals("application/json; charset=utf-8")) {
                 throw new AssertionError("Unexpected response for " + path + ": " + response + " " + response.body());
             }
+        }
+    }
+
+    private static void assertFeedbackGauge() throws Exception {
+        var data = MusicData.load(Path.of("examples/tracks.tsv"), Path.of("examples/listens.tsv"));
+        var model = new Recommender(data);
+        var client = HttpClient.newHttpClient();
+        var file = Files.createTempFile("feedback", ".tsv");
+        try {
+            for (var rows : List.of("", "maya\tt03\nmaya\tt03\nother\tt03\n")) {
+                Files.writeString(file, "user_id\ttrack_id\n" + rows);
+                var feedback = MusicData.loadHiddenTracksByListener(file, data.tracks());
+                try (var server = RecommendationServer.start(model, 0, 5, feedback)) {
+                    var uri = URI.create("http://127.0.0.1:" + server.port() + "/metrics");
+                    var response = send(client, HttpRequest.newBuilder(uri).build()).get();
+                    int expected = rows.isEmpty() ? 0 : 2;
+                    String gauge = "# TYPE music_feedback_exclusions gauge\nmusic_feedback_exclusions " + expected + "\n";
+                    if (response.statusCode() != 200 || !response.body().contains(gauge)) {
+                        throw new AssertionError("Unexpected feedback gauge: " + response.body());
+                    }
+                }
+            }
+        } finally {
+            Files.deleteIfExists(file);
         }
     }
 
