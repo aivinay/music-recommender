@@ -247,7 +247,18 @@ The engine excludes tracks the listener has already played. For each remaining t
 | 20% | Artist | Share of the listener's log-weighted plays for the track's artist |
 | 10% | Popularity | Log of one plus total track plays, divided by the same value for the most-played track |
 
-Log weighting uses `log(1 + plays)` to soften the influence of repeated plays. Artist and genre matching ignore case. A new listener gets the popularity ranking with ties broken by track ID. With an empty history every score is zero. The model runs in memory and scans listening history and the catalog for each personalized request.
+Log weighting uses `log(1 + plays)` to soften the influence of repeated plays. Artist and genre matching ignore case. A new listener who supplies no favorite tracks gets the popularity ranking with ties broken by track ID. If the dataset also has no listening history, every popularity score is zero. The model runs in memory. It skips peer scoring if the listener’s history, favorites and hidden tracks leave no eligible tracks, or if a first-time listener’s favorites have no recorded plays.
+
+### Measure queries that skip peer scoring
+
+From the repository root with JDK 17 or newer, run:
+
+```sh
+make build
+java -cp build/music-recommender.jar benchmarks/PeerScanCases.java
+```
+
+The benchmark compares one peer with 20,000 peers on a two-track catalog. For a returning listener, it checks that either seeding or hiding the last unheard track leaves no recommendations. For a new listener who seeds an unplayed track, it checks that the other track is recommended. Each row reports the median of 101 queries after 50 warmups. Model construction and result checks are outside the timed query.
 
 ## Evaluate recommendations
 
