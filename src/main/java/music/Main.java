@@ -59,7 +59,7 @@ public final class Main {
     static int run(String[] args, PrintStream out, PrintStream err) {
         if (args.length == 0 || Arrays.asList(args).contains("--help")) {
             out.print(USAGE);
-            return 0;
+            return reportStatus(out, err);
         }
 
         if (args.length == 1 && args[0].equals("--version")) {
