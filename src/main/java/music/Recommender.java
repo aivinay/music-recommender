@@ -254,6 +254,10 @@ public final class Recommender {
     }
 
     private Map<String, Double> peerSupport(String userId, Map<String, Double> heard) {
+        // A new listener can overlap a peer only through a seed with recorded plays.
+        if (!listeners.containsKey(userId) && heard.keySet().stream().noneMatch(popularity::containsKey)) {
+            return Map.of();
+        }
         Map<String, Double> support = new HashMap<>();
         double similaritySum = 0;
         for (var entry : listeners.entrySet()) {
