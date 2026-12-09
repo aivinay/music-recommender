@@ -42,6 +42,7 @@ test: build
 	@python3 src/test/sh/evaluation-json.py "$(JAVA)" "$(ARTIFACT)"
 	@python3 src/test/sh/feedback-large.py "$(JAVA)" "$(ARTIFACT)"
 	@bash src/test/sh/feedback-write-failure.sh "$(JAVA)" "$(ARTIFACT)"
+	@python3 src/test/sh/readiness-status.py
 	@bash src/test/sh/packaged-readiness.sh "$(JAVA)" "$(ARTIFACT)"
 	@set -eu; if message=$$(bash src/test/sh/packaged-readiness.sh "$(JAVA)" "$(ARTIFACT)" "" 2>&1); then \
 		echo "Readiness check accepted an empty expected revision" >&2; exit 1; \

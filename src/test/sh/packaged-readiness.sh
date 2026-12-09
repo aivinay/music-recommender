@@ -10,13 +10,15 @@ if (( $# >= 3 )); then
 else
     expected_revision=$("$1" -jar "$2" --version)
 fi
-log=$(mktemp)
+work=$(mktemp -d)
+log=$work/server.log
+body=$work/response
 "$1" -jar "$2" serve --port 0 >"$log" 2>&1 &
 server_pid=$!
 cleanup() {
     kill -KILL "$server_pid" 2>/dev/null || true
     wait "$server_pid" 2>/dev/null || true
-    rm -f "$log"
+    rm -rf "$work"
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
@@ -30,19 +32,28 @@ while (( SECONDS < deadline )); do
     fi
     port=$(sed -n 's|^Listening on http://127\.0\.0\.1:\([0-9][0-9]*\)$|\1|p' "$log")
     if [[ -n "$port" ]]; then
-        if response=$(curl --noproxy '*' -fs --max-time 1 "http://127.0.0.1:$port/ready"); then
+        if status=$(curl --noproxy '*' -fs --max-time 1 -o "$body" -w '%{http_code}' "http://127.0.0.1:$port/ready"); then
+            if [[ $status != 200 ]]; then
+                echo "Expected HTTP 200 from /ready, got $status" >&2
+                exit 1
+            fi
+            response=$(cat "$body")
             if [[ $response != '{"status":"ready"}' ]]; then
                 echo "Unexpected readiness response: $response" >&2
                 exit 1
             fi
-            version=$(curl --noproxy '*' -fsS --max-time 1 "http://127.0.0.1:$port/version")
+            status=$(curl --noproxy '*' -fsS --max-time 1 -o "$body" -w '%{http_code}' "http://127.0.0.1:$port/version")
+            if [[ $status != 200 ]]; then
+                echo "Expected HTTP 200 from /version, got $status" >&2
+                exit 1
+            fi
             python3 -c '
 import json, sys
 actual = json.load(sys.stdin)["revision"]
 expected = sys.argv[1]
 if actual != expected:
     sys.exit(f"Packaged HTTP revision {actual!r} differs from expected revision {expected!r}")
-' "$expected_revision" <<< "$version"
+' "$expected_revision" < "$body"
             if (( $# >= 4 )); then
                 ranking=$(curl --noproxy '*' -fsS --max-time 3 --write-out '\n%{http_code}' \
                     "http://127.0.0.1:$port/recommendations?user=maya&limit=3")
