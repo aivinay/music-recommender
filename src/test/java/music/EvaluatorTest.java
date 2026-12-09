@@ -1,6 +1,7 @@
 package music;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ public final class EvaluatorTest {
                 new Track("z", "Z", "Shared Artist", "jazz"));
         rejectsMissingCutoff(tracks);
         rejectsUnknownEventTracks(tracks);
+        checksCatalogWithoutTargets(tracks);
         List<Listening> history = List.of(new Listening("maya", "y", 7),
                 new Listening("maya", "z", 9), new Listening("theo", "a", 1));
         MusicData data = new MusicData(tracks, history);
@@ -57,6 +59,25 @@ public final class EvaluatorTest {
         }
         var empty = Evaluator.evaluateDiscovery(tracks, List.of(), Instant.EPOCH, 1);
         check(new Evaluator.Report(0, 0, 0, 0, 0), empty.rankings());
+    }
+
+    private static void checksCatalogWithoutTargets(List<Track> tracks) throws IOException {
+        var duplicate = List.of(tracks.get(0), tracks.get(0));
+        var file = Files.createTempFile("events", ".tsv");
+        try {
+            Files.writeString(file, "user_id\ttrack_id\tplayed_at\n");
+            for (boolean fromFile : List.of(false, true)) {
+                try {
+                    if (fromFile) Evaluator.evaluateDiscoveryFile(duplicate, file, Instant.EPOCH, 1);
+                    else Evaluator.evaluateDiscovery(duplicate, List.of(), Instant.EPOCH, 1);
+                    throw new AssertionError("Accepted duplicate catalog IDs with no targets");
+                } catch (IllegalArgumentException expected) {
+                    if (!"Duplicate track ID 'a'".equals(expected.getMessage())) throw new AssertionError(expected);
+                }
+            }
+        } finally {
+            Files.deleteIfExists(file);
+        }
     }
 
     private static void rejectsUnknownEventTracks(List<Track> tracks) {

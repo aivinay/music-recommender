@@ -52,6 +52,11 @@ public final class Evaluator {
     }
 
     private static DiscoveryReport scoreDiscovery(List<Track> tracks, DiscoverySplit split, int limit) {
+        if (split.targets().isEmpty()) {
+            // The scoring snapshot normally validates catalog uniqueness.
+            MusicData.catalogIds(tracks);
+            return new DiscoveryReport(EMPTY_REPORT, split.missingTraining(), split.missingDiscovery());
+        }
         Report rankings = score(new MusicData(tracks, split.training()), split.targets(), limit);
         return new DiscoveryReport(rankings, split.missingTraining(), split.missingDiscovery());
     }
@@ -70,9 +75,6 @@ public final class Evaluator {
 
     private static Report score(MusicData training, Map<String, String> heldOut, int limit) {
         int listeners = heldOut.size();
-        if (listeners == 0) {
-            return EMPTY_REPORT;
-        }
         Map<String, Set<String>> heard = new HashMap<>();
         Map<String, Long> playCounts = new HashMap<>();
         for (Listening row : training.history()) {

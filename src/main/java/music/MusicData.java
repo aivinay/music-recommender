@@ -33,7 +33,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         for (Listening row : history) validateHistoryRow(row, trackIds, seen);
     }
 
-    private static Set<String> catalogIds(List<Track> tracks) {
+    static Set<String> catalogIds(List<Track> tracks) {
         Set<String> ids = new HashSet<>();
         for (Track track : tracks) {
             if (!ids.add(track.id())) {
