@@ -27,6 +27,8 @@ assert events_demo.returncode == 0 and events_demo.stdout.splitlines() == [
     "Valid event dataset (tracks=14, events=6).",
     "UTC event range: 2025-12-31T23:58:00Z to 2026-01-01T00:02:00Z",
 ]
+demo_coverage = summary("--events", "examples/chronological-plays.tsv", "--catalog-coverage")
+assert (demo_coverage["tracks"], demo_coverage["events"], demo_coverage["tracksWithEvents"]) == (14, 6, 5)
 with tempfile.TemporaryDirectory() as directory:
     catalog = Path(directory) / "catalog.tsv"
     events = Path(directory) / "events.tsv"
@@ -45,7 +47,11 @@ with tempfile.TemporaryDirectory() as directory:
     assert summary("--tracks", catalog, "--events", events) == {
         "tracks": 1, "events": 2, "earliestUtc": "2025-12-31T23:00:00Z", "latestUtc": "2026-01-01T01:00:00Z",
     }
+    assert summary("--tracks", catalog, "--events", events, "--catalog-coverage")["tracksWithEvents"] == 1
     events.write_text(header)
+    assert summary("--tracks", catalog, "--events", events, "--catalog-coverage")["tracksWithEvents"] == 0
+    empty_coverage = validate("--tracks", catalog, "--events", events, "--catalog-coverage")
+    assert empty_coverage.returncode == 0 and empty_coverage.stdout.splitlines()[-1] == "Catalog tracks with events: 0"
     assert summary("--tracks", catalog, "--events", events) == {
         "tracks": 1, "events": 0, "earliestUtc": None, "latestUtc": None,
     }
@@ -60,7 +66,7 @@ with tempfile.TemporaryDirectory() as directory:
         assert invalid.returncode == 1 and not invalid.stdout
         assert f"{events}:2:" in invalid.stderr and diagnostic in invalid.stderr
     events.write_text(header + "maya\tx\t2026-01-01T00:00:00Z\n" * 1000 + "maya\tx\tyesterday\n")
-    late = validate("--tracks", catalog, "--events", events, "--format", "json")
+    late = validate("--tracks", catalog, "--events", events, "--catalog-coverage", "--format", "json")
     assert late.returncode == 1 and not late.stdout
     assert f"{events}:1002:" in late.stderr and "ISO-8601" in late.stderr
     for option, value in [("--listens", "missing"), ("--feedback", "missing"), ("--cutoff", "2026-01-01T00:00:00Z")]:
@@ -76,8 +82,6 @@ with tempfile.TemporaryDirectory() as directory:
         }
         result = validate("--listens", history, "--catalog-coverage")
         assert result.returncode == 0 and result.stdout.splitlines()[-1] == f"Catalog tracks with history: {count}"
-    invalid = validate("--catalog-coverage", "--events", events)
-    assert invalid.returncode == 2 and not invalid.stdout and "--catalog-coverage" in invalid.stderr
 
     for rows, line, diagnostic in [
         ("new\tunknown\t1\n", 2, "Unknown track ID 'unknown'"),

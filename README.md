@@ -278,6 +278,8 @@ java -jar build/music-recommender.jar validate --events examples/chronological-p
 
 With `--format json`, the event summary is `{"tracks":14,"events":6,"earliestUtc":"2025-12-31T23:58:00Z","latestUtc":"2026-01-01T00:02:00Z"}`. Both timestamps are `null` for a header-only file.
 
+To check coverage before evaluation, run `java -jar build/music-recommender.jar validate --events examples/chronological-plays.tsv --catalog-coverage --format json`. The example reports `tracksWithEvents` as 5. Each track counts once across all listeners and timestamps. A header-only event file gives zero.
+
 The shipped example reports 14 tracks and 6 play events spanning `2025-12-31T23:58:00Z` through `2026-01-01T00:02:00Z`. Choose a cutoff after the earliest play and at or before the latest to have data on both sides of the split. A header-only file reports an empty UTC range. Add `--tracks FILE` for a different catalog. To score the example at the start of 2026:
 
 ```sh

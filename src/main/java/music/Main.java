@@ -37,7 +37,7 @@ public final class Main {
               --listens FILE    Listening history (default examples/listens.tsv)
               --feedback FILE   Listener feedback for validate, serve, recommend, hide, and unhide
               --feedback-count  Report validated rows from --feedback FILE
-              --catalog-coverage  Count tracks with history during aggregate validation
+              --catalog-coverage  Count distinct tracks in listening history or events
               --events FILE     Timestamped plays for chronological evaluation
               --format FORMAT   Output for recommend, evaluate, or validate: text (default) or json
               --cutoff TIME     Evaluation boundary with UTC offset (requires --events)
@@ -208,7 +208,6 @@ public final class Main {
             }
             if (events != null || cutoff != null) {
                 if (validate) {
-                    if (coverage) throw new IllegalArgumentException("--catalog-coverage cannot be used with --events");
                     if (listens != null || feedback != null) {
                         throw new IllegalArgumentException("validate --events cannot be combined with --listens or --feedback");
                     }
@@ -217,7 +216,7 @@ public final class Main {
                 }
                 var catalog = MusicData.loadCatalog(tracks);
                 if (validate) {
-                    var summary = new EventSummary();
+                    var summary = new EventSummary(coverage);
                     MusicData.forEachEvent(events, catalog, summary::add);
                     summary.print(out, catalog.size(), jsonReport);
                     return reportStatus(out, err);
@@ -322,7 +321,14 @@ public final class Main {
         private Instant earliest = Instant.MAX;
         private Instant latest = Instant.MIN;
 
+        private final Set<String> eventTracks;
+
+        EventSummary(boolean coverage) {
+            eventTracks = coverage ? new HashSet<>() : null;
+        }
+
         void add(MusicData.PlayEvent event) {
+            if (eventTracks != null) eventTracks.add(event.trackId());
             Instant time = event.playedAt();
             if (time.isBefore(earliest)) earliest = time;
             if (time.isAfter(latest)) latest = time;
@@ -331,14 +337,16 @@ public final class Main {
 
         void print(PrintStream out, int tracks, boolean json) {
             if (json) {
-                out.printf(Locale.ROOT, "{\"tracks\":%d,\"events\":%d,\"earliestUtc\":%s,\"latestUtc\":%s}%n",
+                String extra = eventTracks == null ? "" : ",\"tracksWithEvents\":" + eventTracks.size();
+                out.printf(Locale.ROOT, "{\"tracks\":%d,\"events\":%d,\"earliestUtc\":%s,\"latestUtc\":%s%s}%n",
                         tracks, count, count == 0 ? "null" : "\"" + earliest + "\"",
-                        count == 0 ? "null" : "\"" + latest + "\"");
+                        count == 0 ? "null" : "\"" + latest + "\"", extra);
                 return;
             }
             out.printf(Locale.ROOT, "Valid event dataset (tracks=%d, events=%d).%n", tracks, count);
             if (count == 0) out.println("UTC event range: empty");
             else out.printf("UTC event range: %s to %s%n", earliest, latest);
+            if (eventTracks != null) out.println("Catalog tracks with events: " + eventTracks.size());
         }
     }
 
