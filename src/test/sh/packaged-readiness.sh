@@ -37,11 +37,16 @@ while (( SECONDS < deadline )); do
                 echo "Expected HTTP 200 from /ready, got $status" >&2
                 exit 1
             fi
-            response=$(cat "$body")
-            if [[ $response != '{"status":"ready"}' ]]; then
-                echo "Unexpected readiness response: $response" >&2
-                exit 1
-            fi
+            python3 -c '
+import json, sys
+try:
+    # Preserve object members so duplicate status fields cannot mask an earlier value.
+    members = json.load(sys.stdin, object_pairs_hook=tuple)
+except (ValueError, UnicodeError) as error:
+    sys.exit(f"Invalid readiness JSON: {error}")
+if members != (("status", "ready"),):
+    sys.exit("Unexpected readiness response: expected an object with status ready")
+' < "$body"
             status=$(curl --noproxy '*' -fsS --max-time 1 -o "$body" -w '%{http_code}' "http://127.0.0.1:$port/version")
             if [[ $status != 200 ]]; then
                 echo "Expected HTTP 200 from /version, got $status" >&2

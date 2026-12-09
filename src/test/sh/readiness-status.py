@@ -12,7 +12,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(302 if self.path == os.environ["REDIRECT_PATH"] else 200)
         self.end_headers()
-        bodies = {"/ready": b'{"status":"ready"}', "/version": b'{"revision":"fixture"}'}
+        bodies = {"/ready": os.environ["READY_BODY"].encode(), "/version": b'{"revision":"fixture"}'}
         self.wfile.write(bodies[self.path])
 
 
@@ -24,15 +24,27 @@ if sys.argv[1:2] == ["-jar"]:
 else:
     with tempfile.TemporaryDirectory() as directory:
         pid_file = Path(directory) / "pid"
-        for path in ("", "/ready", "/version"):
+        ready = '{"status":"ready"}'
+        cases = [
+            ("", ready, ""),
+            ("", '{\n  "status": "ready"\n}\n', ""),
+            ("/ready", ready, "Expected HTTP 200 from /ready, got 302"),
+            ("/version", ready, "Expected HTTP 200 from /version, got 302"),
+            ("", "{", "Invalid readiness JSON"),
+            ("", ready + ready, "Invalid readiness JSON"),
+            ("", '{"status":"starting"}', "Unexpected readiness response"),
+            ("", '{"status":"ready","extra":1}', "Unexpected readiness response"),
+            ("", '{"status":"starting","status":"ready"}', "Unexpected readiness response"),
+        ]
+        for path, body, diagnostic in cases:
             run = subprocess.run(
                 ["bash", "src/test/sh/packaged-readiness.sh", str(Path(__file__).resolve()), "fixture.jar", "fixture"],
-                env={**os.environ, "REDIRECT_PATH": path, "PID_FILE": str(pid_file)},
+                env={**os.environ, "REDIRECT_PATH": path, "READY_BODY": body, "PID_FILE": str(pid_file)},
                 capture_output=True, text=True, timeout=20,
             )
-            assert run.returncode == (1 if path else 0), run.stderr
-            if path:
-                assert f"Expected HTTP 200 from {path}, got 302" in run.stderr, run.stderr
+            assert run.returncode == (1 if diagnostic else 0), run.stderr
+            if diagnostic:
+                assert diagnostic in run.stderr, run.stderr
             try:
                 os.kill(int(pid_file.read_text()), 0)
             except ProcessLookupError:
