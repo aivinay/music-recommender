@@ -15,6 +15,8 @@ import java.util.TreeMap;
 
 /** Evaluates personalized and popularity rankings against held-out tracks. */
 public final class Evaluator {
+    private static final Report EMPTY_REPORT = new Report(0, 0, 0, 0, 0);
+
     private Evaluator() {}
 
     public record Report(int listeners, double hitRate, double meanReciprocalRank,
@@ -69,7 +71,7 @@ public final class Evaluator {
     private static Report score(MusicData training, Map<String, String> heldOut, int limit) {
         int listeners = heldOut.size();
         if (listeners == 0) {
-            return new Report(0, 0, 0, 0, 0);
+            return EMPTY_REPORT;
         }
         Map<String, Set<String>> heard = new HashMap<>();
         Map<String, Long> playCounts = new HashMap<>();
@@ -117,6 +119,9 @@ public final class Evaluator {
             }
         }
         int insufficientHistory = byUser.size() - heldOut.size();
+        if (heldOut.isEmpty()) {
+            return new AggregateReport(EMPTY_REPORT, insufficientHistory);
+        }
         List<Listening> training = data.history().stream()
                 .filter(row -> !row.trackId().equals(heldOut.get(row.userId())))
                 .toList();
