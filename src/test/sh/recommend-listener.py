@@ -10,6 +10,15 @@ for listener in ("maya", "new listener"):
     result = subprocess.run([*command, listener, "--limit", "3"], capture_output=True, text=True, timeout=10)
     assert result.returncode == 0 and result.stdout.startswith("rank\tid\t"), result.stderr
 
+for options, diagnostic in [
+    (["--limti"], "unknown option: --limti"),
+    (["--limti", "3"], "unknown option: --limti"),
+    (["--limit"], "missing value for --limit"),
+]:
+    result = subprocess.run([*command, "maya", *options], capture_output=True, text=True, timeout=10)
+    assert result.returncode == 2 and not result.stdout, result
+    assert result.stderr.strip() == f"Error: {diagnostic}", result.stderr
+
 for delimiter in ("\t", "\r", "\n"):
     result = subprocess.run([*command, "ma" + delimiter + "ya"], capture_output=True, text=True, timeout=10)
     assert result.returncode == 2 and not result.stdout, result

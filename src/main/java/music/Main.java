@@ -45,6 +45,10 @@ public final class Main {
               --help            Show usage
             """;
 
+    private static final Set<String> VALUE_OPTIONS = Set.of(
+            "--tracks", "--listens", "--feedback", "--format", "--events", "--cutoff",
+            "--port", "--seed-track", "--max-per-artist", "--limit");
+
     private Main() {}
 
     public static void main(String[] args) {
@@ -130,6 +134,9 @@ public final class Main {
                     if (!validate) throw new IllegalArgumentException("--catalog-coverage requires validate");
                     coverage = true;
                     continue;
+                }
+                if (!VALUE_OPTIONS.contains(option)) {
+                    throw new IllegalArgumentException("unknown option: " + option);
                 }
                 if (value == null) {
                     if (next == args.length || args[next].startsWith("--")) {
