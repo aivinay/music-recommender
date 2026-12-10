@@ -18,8 +18,17 @@ final class RecommendationJson {
     }
 
     static String quote(String value) {
-        var result = new StringBuilder("\"");
-        for (char ch : value.toCharArray()) {
+        for (int i = 0; i < value.length(); i++) {
+            char ch = value.charAt(i);
+            if (ch == '"' || ch == '\\' || ch < 0x20) return quoteEscaped(value, i);
+        }
+        return '"' + value + '"';
+    }
+
+    private static String quoteEscaped(String value, int firstEscape) {
+        var result = new StringBuilder().append('"').append(value, 0, firstEscape);
+        for (int i = firstEscape; i < value.length(); i++) {
+            char ch = value.charAt(i);
             if (ch == '"' || ch == '\\') result.append('\\');
             if (ch < 0x20) result.append(String.format("\\u%04x", (int) ch));
             else result.append(ch);
