@@ -39,6 +39,31 @@ Maya’s top three tracks start as `t03`, `t10`, and `t14`. From the extracted d
 
 With `t03` hidden, the first command that prints a result shows `["t10","t14","t04"]`. After restoring `t03`, the comparison prints `true` if the full ranking matches, including scores and explanations.
 
+## Validate listening history before serving it
+
+From the extracted directory, check the listening history against the catalog. To check your own history, replace the path after `--listens`.
+
+```sh
+java -jar music-recommender.jar validate --tracks examples/tracks.tsv \
+    --listens examples/listens.tsv --catalog-coverage --format json
+```
+
+The demo reports 14 catalog tracks and 24 listening rows. Its `tracksWithHistory` count of 13 means that 13 distinct catalog tracks appear in at least one row.
+
+To see how to find a bad row, add an unknown track to a temporary copy of the demo history.
+
+```sh
+(
+    history=$(mktemp) || exit 1
+    trap 'rm -f "$history"' EXIT
+    cp examples/listens.tsv "$history" &&
+        printf 'maya\tmissing-track\t1\n' >> "$history" &&
+        java -jar music-recommender.jar validate --listens "$history" --format json
+)
+```
+
+This example exits 1. The error on stderr gives the temporary file path, line 26 and the unknown track ID `missing-track`. For your own file, use the reported line number to find the row and check its track ID against the catalog.
+
 ## Check the HTTP service
 
 The startup check uses Bash, curl, Python 3, and standard Unix utilities. Copy the full commit SHA from the **main push** in GitHub Actions that produced this ZIP. Paste it at the prompt in the same terminal.
