@@ -16,6 +16,29 @@ To see Maya’s three highest-ranked unheard tracks, run:
 java -jar music-recommender.jar recommend maya --limit 3
 ```
 
+## Hide and restore a track
+
+Maya’s top three tracks start as `t03`, `t10`, and `t14`. From the extracted directory, run this example with jq installed. It keeps feedback in a temporary directory and removes it when the example finishes.
+
+```sh
+(
+    set -eu
+    state=$(mktemp -d)
+    trap 'rm -rf "$state"' EXIT
+    feedback="$state/feedback.tsv"
+
+    java -jar music-recommender.jar hide maya t03 --feedback "$feedback"
+    java -jar music-recommender.jar recommend maya --limit 3 --feedback "$feedback" --format json |
+        jq -c '[.recommendations[].id]'
+
+    java -jar music-recommender.jar unhide maya t03 --feedback "$feedback"
+    java -jar music-recommender.jar recommend maya --limit 3 --feedback "$feedback" --format json |
+        jq -es --slurpfile original reports/maya.json 'length == 1 and . == $original'
+)
+```
+
+With `t03` hidden, the first command that prints a result shows `["t10","t14","t04"]`. After restoring `t03`, the comparison prints `true` if the full ranking matches, including scores and explanations.
+
 ## Check the HTTP service
 
 The startup check uses Bash, curl, Python 3, and standard Unix utilities. Copy the full commit SHA from the **main push** in GitHub Actions that produced this ZIP. Paste it at the prompt in the same terminal.
