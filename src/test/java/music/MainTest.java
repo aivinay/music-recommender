@@ -122,7 +122,12 @@ public final class MainTest {
                     "Restore removes all matching rows and preserves the other listener");
             check(run(withFeedback).out().contains("1\ts1\t"), "Restored track regains its original rank");
             Files.writeString(feedback, header + "new\ts1\nnew\ts2\n");
-            check(run(withFeedback).out().contains("No unheard tracks"), "Entire catalog hidden");
+            check(run(withFeedback).out().contains("No eligible tracks"), "Entire catalog hidden");
+            Files.writeString(feedback, header + "alex lee\ts2\n");
+            Result lastHidden = run("recommend", "alex lee", "--tracks", tracks.toString(),
+                    "--listens", listens.toString(), "--feedback", feedback.toString());
+            check(lastHidden.status() == 0 && lastHidden.out().strip().equals("No eligible tracks available."),
+                    "Feedback hides the listener's last unheard track");
             Files.writeString(feedback, header + "new\ts1\nother\tmissing\n");
             Result startup = run("serve", "--port", "0", "--tracks", tracks.toString(),
                     "--listens", listens.toString(), "--feedback", feedback.toString());
@@ -137,7 +142,7 @@ public final class MainTest {
                     && invalid.err().contains("missing"), "Unknown feedback track includes file and line");
 
             Files.writeString(listens, "user_id\ttrack_id\tplays\nalex lee\ts1\t8\nalex lee\ts2\t2\n");
-            check(run(recommend).out().contains("No unheard tracks"), "Entire catalog heard");
+            check(run(recommend).out().contains("No eligible tracks"), "Entire catalog heard");
             Result eval = run("evaluate", "--tracks", tracks.toString(), "--listens", listens.toString(),
                     "--limit", "1");
             check(eval.status() == 0 && eval.out().contains("personalized\t1.000\t1.000")

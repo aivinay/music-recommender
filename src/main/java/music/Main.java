@@ -286,7 +286,7 @@ public final class Main {
                 if (jsonReport) {
                     out.println(RecommendationJson.encode(picks));
                 } else if (picks.isEmpty()) {
-                    out.println("No unheard tracks available.");
+                    out.println("No eligible tracks available.");
                 } else {
                     out.println("rank\tid\ttitle\tartist\tgenre\tscore\treason");
                     int rank = 0;
