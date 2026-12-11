@@ -15,6 +15,7 @@ class PeerScanCases {
             plays.add(new Listening("known", "a", 1));
             for (int i = 0; i < peers; i++) plays.add(new Listening("peer" + i, "a", 1));
             var model = new Recommender(new MusicData(catalog, plays));
+            measure(model, peers, "known", Set.of(), List.of(), List.of("b"));
             measure(model, peers, "known", Set.of(), List.of("b"), List.of());
             measure(model, peers, "known", Set.of("b"), List.of(), List.of());
             measure(model, peers, "new", Set.of(), List.of("b"), List.of("a"));

@@ -258,6 +258,10 @@ public final class Recommender {
     }
 
     private Map<String, Double> peerSupport(String userId, Map<String, Double> heard) {
+        // Peers can only support tracks with recorded plays. Already-heard tracks cannot be ranked.
+        if (heard.size() >= popularity.size() && heard.keySet().containsAll(popularity.keySet())) {
+            return Map.of();
+        }
         // A new listener can overlap a peer only through a seed with recorded plays.
         if (!listeners.containsKey(userId) && heard.keySet().stream().noneMatch(popularity::containsKey)) {
             return Map.of();

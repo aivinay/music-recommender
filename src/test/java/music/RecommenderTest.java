@@ -18,6 +18,7 @@ public final class RecommenderTest {
         usesTemporaryFavorites();
         explainsPeerFavorites();
         ranksWithUnplayedSeeds();
+        ranksWhenAllPlayedTracksAreHeard();
         personalizedTopKMatchesFullRanking();
         limitsTracksPerArtist();
         excludesHiddenTracks();
@@ -86,6 +87,14 @@ public final class RecommenderTest {
         equal(PEER, mixed.track());
         close(0.10 + 0.45 / (2 * Math.sqrt(2)), mixed.score());
         equal("Played by listeners who also played Night Train", mixed.reason());
+    }
+
+    private static void ranksWhenAllPlayedTracksAreHeard() {
+        var engine = model(List.of(SEED, GENRE, ARTIST), List.of(
+                new Listening("known", "seed", 1), new Listening("neighbor", "seed", 1)));
+        equal(List.of(new Recommender.Recommendation(GENRE, 0.25, "Matches a genre you play: jazz"),
+                        new Recommender.Recommendation(ARTIST, 0.20, "More from an artist you play: NORTH")),
+                engine.recommend("known", 2));
     }
 
     private static void ranksForNewListeners() {
