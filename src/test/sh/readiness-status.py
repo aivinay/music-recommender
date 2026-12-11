@@ -22,6 +22,12 @@ if sys.argv[1:2] == ["-jar"]:
         print(f"Listening on http://127.0.0.1:{server.server_port}", flush=True)
         server.serve_forever()
 else:
+    usage = "Usage: bash packaged-readiness.sh JAVA JAR [EXPECTED_REVISION [RANKING_REPORT]]"
+    for args in ([], ["missing-java"], ["missing-java", "demo.jar", "revision", "report.json", "extra"]):
+        run = subprocess.run(["bash", "src/test/sh/packaged-readiness.sh", *args],
+                             capture_output=True, text=True, timeout=5)
+        assert run.returncode == 2 and not run.stdout and run.stderr.strip() == usage, run
+
     with tempfile.TemporaryDirectory() as directory:
         pid_file = Path(directory) / "pid"
         ready = '{"status":"ready"}'

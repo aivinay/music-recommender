@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -eu
 
+if (( $# < 2 || $# > 4 )); then
+    echo "Usage: bash packaged-readiness.sh JAVA JAR [EXPECTED_REVISION [RANKING_REPORT]]" >&2
+    exit 2
+fi
+
 if (( $# >= 3 )); then
     expected_revision=$3
     if [[ -z "$expected_revision" ]]; then
