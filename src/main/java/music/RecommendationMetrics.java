@@ -29,6 +29,9 @@ final class RecommendationMetrics {
                 .append("music_recommendation_requests_total{status=\"400\"} ").append(rejected).append('\n')
                 .append("# TYPE music_recommendation_empty_results_total counter\n")
                 .append("music_recommendation_empty_results_total ").append(emptyResults).append('\n')
+                .append("# HELP ").append(DURATION)
+                .append(" Seconds from recommendation handler entry through response preparation ")
+                .append("for successful and rejected requests, excluding the network write.\n")
                 .append("# TYPE ").append(DURATION).append(" histogram\n");
         for (int i = 0; i < BOUNDS_MS.length; i++) {
             output.append(DURATION).append("_bucket{le=\"").append(BOUNDS_MS[i] / 1000.0)

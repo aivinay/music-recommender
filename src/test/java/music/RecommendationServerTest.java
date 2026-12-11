@@ -91,11 +91,15 @@ public final class RecommendationServerTest {
                 + "music_recommendation_requests_total{status=\"200\"} " + ok + "\n"
                 + "music_recommendation_requests_total{status=\"400\"} " + rejected + "\n"
                 + "# TYPE music_recommendation_empty_results_total counter\n"
-                + "music_recommendation_empty_results_total " + empty + "\n";
+                + "music_recommendation_empty_results_total " + empty + "\n"
+                + "# HELP music_recommendation_duration_seconds Seconds from recommendation handler entry "
+                + "through response preparation for successful and rejected requests, excluding the network write.\n"
+                + "# TYPE music_recommendation_duration_seconds histogram\n";
         if (response.statusCode() != 200 || !response.body().startsWith(expected)
                 || !response.body().contains("# TYPE music_catalog_tracks gauge\nmusic_catalog_tracks " + tracks + "\n")
                 || !response.body().contains("# TYPE music_listening_rows gauge\nmusic_listening_rows " + rows + "\n")
                 || !response.body().contains("# TYPE music_history_listeners gauge\nmusic_history_listeners " + listeners + "\n")
+                || response.body().lines().filter(line -> line.startsWith("# HELP music_recommendation_duration_seconds ")).count() != 1
                 || !response.body().lines().anyMatch(line -> line.equals("music_recommendation_duration_seconds_count " + (ok + rejected)))
                 || !response.headers().firstValue("Content-Type").orElse("").startsWith("text/plain; version=0.0.4")) {
             throw new AssertionError("Unexpected metrics response: " + response + " " + response.body());
