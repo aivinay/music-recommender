@@ -22,7 +22,7 @@ final class RecommendationMetrics {
         }
     }
 
-    synchronized String render(int tracks, int listeningRows, int listeners, long exclusions) {
+    synchronized String render(int tracks, int tracksWithHistory, int listeningRows, int listeners, long exclusions) {
         var output = new StringBuilder();
         output.append("# TYPE music_recommendation_requests_total counter\n")
                 .append("music_recommendation_requests_total{status=\"200\"} ").append(successful).append('\n')
@@ -43,6 +43,9 @@ final class RecommendationMetrics {
                 .append(DURATION).append("_sum ").append(totalSeconds).append('\n')
                 .append("# TYPE music_catalog_tracks gauge\n")
                 .append("music_catalog_tracks ").append(tracks).append('\n')
+                .append("# HELP music_catalog_tracks_with_history Distinct catalog tracks with listening history in the loaded snapshot.\n")
+                .append("# TYPE music_catalog_tracks_with_history gauge\n")
+                .append("music_catalog_tracks_with_history ").append(tracksWithHistory).append('\n')
                 .append("# TYPE music_listening_rows gauge\n")
                 .append("music_listening_rows ").append(listeningRows).append('\n')
                 .append("# TYPE music_history_listeners gauge\n")

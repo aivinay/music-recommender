@@ -62,7 +62,8 @@ final class RecommendationServer implements AutoCloseable {
                 } else if (path.equals("/metrics")) {
                     exchange.getResponseHeaders().set("Cache-Control", "no-store");
                     reply(exchange, 200, "text/plain; version=0.0.4; charset=utf-8",
-                            service.metrics.render(model.trackCount(), model.listeningRowCount(), model.listenerCount(), exclusions));
+                            service.metrics.render(model.trackCount(), model.tracksWithHistory(),
+                                    model.listeningRowCount(), model.listenerCount(), exclusions));
                 } else if (path.equals("/version")) {
                     exchange.getResponseHeaders().set("Cache-Control", "no-store");
                     reply(exchange, 200, versionJson);
