@@ -12,7 +12,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(302 if self.path == os.environ["REDIRECT_PATH"] else 200)
         self.end_headers()
-        bodies = {"/ready": os.environ["READY_BODY"].encode(), "/version": b'{"revision":"fixture"}'}
+        bodies = {"/ready": os.environ["READY_BODY"].encode(), "/version": os.environ["VERSION_BODY"].encode()}
         self.wfile.write(bodies[self.path])
 
 
@@ -31,21 +31,28 @@ else:
     with tempfile.TemporaryDirectory() as directory:
         pid_file = Path(directory) / "pid"
         ready = '{"status":"ready"}'
+        version = '{"revision":"fixture"}'
         cases = [
-            ("", ready, ""),
-            ("", '{\n  "status": "ready"\n}\n', ""),
-            ("/ready", ready, "Expected HTTP 200 from /ready, got 302"),
-            ("/version", ready, "Expected HTTP 200 from /version, got 302"),
-            ("", "{", "Invalid readiness JSON"),
-            ("", ready + ready, "Invalid readiness JSON"),
-            ("", '{"status":"starting"}', "Unexpected readiness response"),
-            ("", '{"status":"ready","extra":1}', "Unexpected readiness response"),
-            ("", '{"status":"starting","status":"ready"}', "Unexpected readiness response"),
+            ("", ready, version, ""),
+            ("", '{\n  "status": "ready"\n}\n', version, ""),
+            ("/ready", ready, version, "Expected HTTP 200 from /ready, got 302"),
+            ("/version", ready, version, "Expected HTTP 200 from /version, got 302"),
+            ("", "{", version, "Invalid readiness JSON"),
+            ("", ready + ready, version, "Invalid readiness JSON"),
+            ("", '{"status":"starting"}', version, "Unexpected readiness response"),
+            ("", '{"status":"ready","extra":1}', version, "Unexpected readiness response"),
+            ("", '{"status":"starting","status":"ready"}', version, "Unexpected readiness response"),
+            ("", ready, '{ "revision" : "fixture" }', ""),
+            ("", ready, '{"revision":"stale"}', "differs from expected revision"),
+            ("", ready, '{"revision":"stale","revision":"fixture"}', "expected one string revision field"),
+            ("", ready, '{"revision":"fixture","revision":"stale"}', "expected one string revision field"),
+            ("", ready, '{"revision":123}', "expected one string revision field"),
         ]
-        for path, body, diagnostic in cases:
+        for path, body, version_body, diagnostic in cases:
             run = subprocess.run(
                 ["bash", "src/test/sh/packaged-readiness.sh", str(Path(__file__).resolve()), "fixture.jar", "fixture"],
-                env={**os.environ, "REDIRECT_PATH": path, "READY_BODY": body, "PID_FILE": str(pid_file)},
+                env={**os.environ, "REDIRECT_PATH": path, "READY_BODY": body, "VERSION_BODY": version_body,
+                     "PID_FILE": str(pid_file)},
                 capture_output=True, text=True, timeout=20,
             )
             assert run.returncode == (1 if diagnostic else 0), run.stderr

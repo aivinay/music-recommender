@@ -59,7 +59,14 @@ if members != (("status", "ready"),):
             fi
             python3 -c '
 import json, sys
-actual = json.load(sys.stdin)["revision"]
+try:
+    members = json.load(sys.stdin, object_pairs_hook=tuple)
+except (ValueError, UnicodeError) as error:
+    sys.exit(f"Invalid version JSON: {error}")
+revisions = [value for key, value in members if key == "revision"] if isinstance(members, tuple) else []
+if len(revisions) != 1 or not isinstance(revisions[0], str):
+    sys.exit("Unexpected version response: expected one string revision field")
+actual = revisions[0]
 expected = sys.argv[1]
 if actual != expected:
     sys.exit(f"Packaged HTTP revision {actual!r} differs from expected revision {expected!r}")
