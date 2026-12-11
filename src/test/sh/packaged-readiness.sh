@@ -18,7 +18,9 @@ fi
 work=$(mktemp -d)
 log=$work/server.log
 body=$work/response
-"$1" -jar "$2" serve --port 0 >"$log" 2>&1 &
+# Create the log before the polling loop can race the child's redirection.
+: >"$log"
+"$1" -jar "$2" serve --port 0 >>"$log" 2>&1 &
 server_pid=$!
 cleanup() {
     kill -KILL "$server_pid" 2>/dev/null || true

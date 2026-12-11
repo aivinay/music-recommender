@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -17,8 +18,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if sys.argv[1:2] == ["-jar"]:
+    Path(os.environ["PID_FILE"]).write_text(str(os.getpid()))
+    if os.environ["STARTUP"] == "exit":
+        sys.exit("fixture startup failed")
+    if os.environ["STARTUP"] == "delayed":
+        time.sleep(0.3)
     with HTTPServer(("127.0.0.1", 0), Handler) as server:
-        Path(os.environ["PID_FILE"]).write_text(str(os.getpid()))
         print(f"Listening on http://127.0.0.1:{server.server_port}", flush=True)
         server.serve_forever()
 else:
@@ -48,11 +53,11 @@ else:
             ("", ready, '{"revision":"fixture","revision":"stale"}', "expected one string revision field"),
             ("", ready, '{"revision":123}', "expected one string revision field"),
         ]
-        for path, body, version_body, diagnostic in cases:
+        def check(path, body, version_body, diagnostic, startup="normal"):
             run = subprocess.run(
                 ["bash", "src/test/sh/packaged-readiness.sh", str(Path(__file__).resolve()), "fixture.jar", "fixture"],
                 env={**os.environ, "REDIRECT_PATH": path, "READY_BODY": body, "VERSION_BODY": version_body,
-                     "PID_FILE": str(pid_file)},
+                     "PID_FILE": str(pid_file), "STARTUP": startup, "TMPDIR": directory},
                 capture_output=True, text=True, timeout=20,
             )
             assert run.returncode == (1 if diagnostic else 0), run.stderr
@@ -65,3 +70,11 @@ else:
             else:
                 raise AssertionError("Fixture server still running after startup check")
             pid_file.unlink()
+            assert not list(Path(directory).iterdir()), "Readiness check left temporary files"
+            return run
+
+        for case in cases:
+            check(*case)
+        check("", ready, version, "", startup="delayed")
+        failed = check("", ready, version, "Packaged server exited before readiness", startup="exit")
+        assert "fixture startup failed" in failed.stderr, failed.stderr
