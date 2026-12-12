@@ -19,6 +19,7 @@ public final class RecommenderTest {
         explainsPeerFavorites();
         ranksWithUnplayedSeeds();
         ranksWhenAllPlayedTracksAreHeard();
+        ranksWithHiddenPeerCandidates();
         personalizedTopKMatchesFullRanking();
         limitsTracksPerArtist();
         excludesHiddenTracks();
@@ -95,6 +96,20 @@ public final class RecommenderTest {
         equal(List.of(new Recommender.Recommendation(GENRE, 0.25, "Matches a genre you play: jazz"),
                         new Recommender.Recommendation(ARTIST, 0.20, "More from an artist you play: NORTH")),
                 engine.recommend("known", 2));
+    }
+
+    private static void ranksWithHiddenPeerCandidates() {
+        var engine = model(List.of(SEED, PEER, GENRE), List.of(new Listening("me", "seed", 1),
+                new Listening("neighbor", "seed", 1), new Listening("neighbor", "peer", 1)));
+        var genrePick = new Recommender.Recommendation(GENRE, 0.25, "Matches a genre you play: jazz");
+        equal(List.of(genrePick), engine.recommend("me", 2, 2, Set.of("seed", "peer")));
+
+        // Overlap alone does not establish coverage: the peer track is still eligible.
+        var picks = engine.recommend("me", 2, 2, Set.of("seed"));
+        equal(List.of("peer", "genre"), ids(picks));
+        equal("Played by listeners with similar taste", picks.get(0).reason());
+        close(0.45 / 2 + 0.10 * Math.log1p(1) / Math.log1p(2), picks.get(0).score());
+        equal(genrePick, picks.get(1));
     }
 
     private static void ranksForNewListeners() {

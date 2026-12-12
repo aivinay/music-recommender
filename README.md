@@ -262,7 +262,7 @@ make build
 java -cp build/music-recommender.jar benchmarks/PeerScanCases.java
 ```
 
-The benchmark compares one peer with 20,000 peers on a two-track catalog. For a returning listener, it checks that either seeding or hiding the last unheard track leaves no recommendations. For a new listener who seeds an unplayed track, it checks that the other track is recommended. Each row reports the median of 101 queries after 50 warmups. Model construction and result checks are outside the timed query.
+The benchmark compares one peer with 20,000 peers. On a two-track catalog, it checks that a returning listener who has heard every played track can still receive the unplayed track. For a returning listener, it checks that either seeding or hiding the last unheard track leaves no recommendations. For a new listener who seeds an unplayed track, it checks that the other track is recommended. A three-track case hides the only played candidate and checks that the remaining unplayed track is recommended. Each row reports the expected IDs and the median of 101 queries after 50 warmups. Model construction and result checks are outside the timed query.
 
 ## Evaluate recommendations
 

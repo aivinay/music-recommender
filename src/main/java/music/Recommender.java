@@ -141,7 +141,7 @@ public final class Recommender {
             genres.merge(genreKey, weight / weightSum, Double::sum);
         });
 
-        Map<String, Double> peers = peerSupport(userId, heard);
+        Map<String, Double> peers = peerSupport(userId, heard, hiddenTrackIds);
         List<Recommendation> candidates = new ArrayList<>();
         // With a binding artist cap, a lower-ranked track can still fill the result.
         PriorityQueue<Recommendation> top = maxPerArtist >= limit && limit < catalog.size()
@@ -257,9 +257,16 @@ public final class Recommender {
         return profile;
     }
 
-    private Map<String, Double> peerSupport(String userId, Map<String, Double> heard) {
-        // Peers can only support tracks with recorded plays. Already-heard tracks cannot be ranked.
-        if (heard.size() >= popularity.size() && heard.keySet().containsAll(popularity.keySet())) {
+    private boolean allPlayedTracksExcluded(Set<String> heard, Set<String> hidden) {
+        if ((long) heard.size() + hidden.size() < popularity.size()) return false;
+        for (String id : popularity.keySet()) {
+            if (!heard.contains(id) && !hidden.contains(id)) return false;
+        }
+        return true;
+    }
+
+    private Map<String, Double> peerSupport(String userId, Map<String, Double> heard, Set<String> hidden) {
+        if (allPlayedTracksExcluded(heard.keySet(), hidden)) {
             return Map.of();
         }
         // A new listener can overlap a peer only through a seed with recorded plays.

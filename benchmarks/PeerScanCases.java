@@ -19,6 +19,12 @@ class PeerScanCases {
             measure(model, peers, "known", Set.of(), List.of("b"), List.of());
             measure(model, peers, "known", Set.of("b"), List.of(), List.of());
             measure(model, peers, "new", Set.of(), List.of("b"), List.of("a"));
+
+            var extendedCatalog = new ArrayList<>(catalog);
+            extendedCatalog.add(new Track("c", "C", "X", "Jazz"));
+            plays.add(new Listening("peer0", "b", 1));
+            var feedbackModel = new Recommender(new MusicData(extendedCatalog, plays));
+            measure(feedbackModel, peers, "known", Set.of("b"), List.of(), List.of("c"));
         }
     }
 
@@ -37,7 +43,7 @@ class PeerScanCases {
             if (i >= 0) times[i] = elapsed;
         }
         Arrays.sort(times);
-        System.out.printf("peers=%d user=%s hidden=%s seeds=%s median=%d ns%n",
-                peers, user, hidden, seeds, times[times.length / 2]);
+        System.out.printf("peers=%d user=%s hidden=%s seeds=%s expected=%s median=%d ns%n",
+                peers, user, hidden, seeds, expected, times[times.length / 2]);
     }
 }
