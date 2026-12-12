@@ -76,7 +76,7 @@ IFS= read -r expected_sha && test -n "$expected_sha" &&
 
 The check starts a temporary loopback server, verifies readiness and the running revision, then stops it. A successful check exits 0. A revision mismatch prints the actual and expected revisions and exits nonzero.
 
-To also compare Maya’s complete HTTP ranking with the bundled report, install jq and run:
+To also compare Maya’s complete HTTP ranking with the bundled report, run:
 
 ```sh
 bash packaged-readiness.sh java music-recommender.jar "$expected_sha" reports/maya.json

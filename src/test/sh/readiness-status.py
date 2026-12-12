@@ -14,6 +14,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(302 if self.path == os.environ["REDIRECT_PATH"] else 200)
         self.end_headers()
         bodies = {"/ready": os.environ["READY_BODY"].encode(), "/version": os.environ["VERSION_BODY"].encode()}
+        bodies["/recommendations?user=maya&limit=3"] = os.environ.get("RANKING_BODY", "").encode()
         self.wfile.write(bodies[self.path])
 
 
@@ -53,11 +54,12 @@ else:
             ("", ready, '{"revision":"fixture","revision":"stale"}', "expected one string revision field"),
             ("", ready, '{"revision":123}', "expected one string revision field"),
         ]
-        def check(path, body, version_body, diagnostic, startup="normal"):
+        def check(path, body, version_body, diagnostic, startup="normal", ranking="", reference=None):
             run = subprocess.run(
-                ["bash", "src/test/sh/packaged-readiness.sh", str(Path(__file__).resolve()), "fixture.jar", "fixture"],
+                ["bash", "src/test/sh/packaged-readiness.sh", str(Path(__file__).resolve()), "fixture.jar", "fixture",
+                 *([str(reference)] if reference is not None else [])],
                 env={**os.environ, "REDIRECT_PATH": path, "READY_BODY": body, "VERSION_BODY": version_body,
-                     "PID_FILE": str(pid_file), "STARTUP": startup, "TMPDIR": directory},
+                     "PID_FILE": str(pid_file), "STARTUP": startup, "RANKING_BODY": ranking, "TMPDIR": directory},
                 capture_output=True, text=True, timeout=20,
             )
             assert run.returncode == (1 if diagnostic else 0), run.stderr
@@ -78,3 +80,19 @@ else:
         check("", ready, version, "", startup="delayed")
         failed = check("", ready, version, "Packaged server exited before readiness", startup="exit")
         assert "fixture startup failed" in failed.stderr, failed.stderr
+
+        with tempfile.TemporaryDirectory() as refs:
+            reference = Path(refs) / "ranking.json"
+            valid = '{"recommendations":[{"id":"a","score":1},{"id":"b","score":2}]}'
+            for body, saved, diagnostic in [
+                ('{ "recommendations": [{"score":1.0,"id":"a"},{"id":"b","score":2}]}', valid, ""),
+                ('{"recommendations":[],"recommendations":[]}', valid, "Invalid HTTP ranking response: duplicate"),
+                (valid, valid.replace('"id":"a"', '"id":"b","id":"a"'), "Invalid ranking reference"),
+                (valid.replace('"score":1', '"score":0,"score":1'), valid, "Invalid HTTP ranking response: duplicate"),
+                (valid + valid, valid, "Invalid HTTP ranking response"),
+                (valid, valid + valid, "Invalid ranking reference"),
+                (valid.replace('"score":1', '"score":true'), valid, "report differs"),
+                ('{"recommendations":[{"id":"b","score":2},{"id":"a","score":1}]}', valid, "report differs"),
+            ]:
+                reference.write_text(saved)
+                check("", ready, version, diagnostic, ranking=body, reference=reference)
