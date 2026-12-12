@@ -76,9 +76,11 @@ public final class Evaluator {
     private static Report score(MusicData training, Map<String, String> heldOut, int limit) {
         int listeners = heldOut.size();
         Map<String, Set<String>> heard = new HashMap<>();
+        for (String user : heldOut.keySet()) heard.put(user, new HashSet<>());
         Map<String, Long> playCounts = new HashMap<>();
         for (Listening row : training.history()) {
-            heard.computeIfAbsent(row.userId(), key -> new HashSet<>()).add(row.trackId());
+            Set<String> excluded = heard.get(row.userId());
+            if (excluded != null) excluded.add(row.trackId());
             playCounts.merge(row.trackId(), (long) row.plays(), Long::sum);
         }
 

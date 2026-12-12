@@ -18,6 +18,7 @@ public final class EvaluatorTest {
         rejectsMissingCutoff(tracks);
         rejectsUnknownEventTracks(tracks);
         checksCatalogWithoutTargets(tracks);
+        countsTrainingOnlyListenersInRankings();
         List<Listening> history = List.of(new Listening("maya", "y", 7),
                 new Listening("maya", "z", 9), new Listening("theo", "a", 1));
         MusicData data = new MusicData(tracks, history);
@@ -43,6 +44,19 @@ public final class EvaluatorTest {
         } catch (IllegalArgumentException expected) {
             // Expected.
         }
+    }
+
+    private static void countsTrainingOnlyListenersInRankings() {
+        var tracks = List.of(new Track("a", "A", "X", "Jazz"),
+                new Track("b", "B", "Y", "Rock"), new Track("c", "C", "Y", "Rock"));
+        Instant cutoff = Instant.EPOCH;
+        var events = new ArrayList<>(List.of(new MusicData.PlayEvent("me", "a", cutoff.minusSeconds(1)),
+                new MusicData.PlayEvent("me", "c", cutoff)));
+        check(new Evaluator.Report(1, 1, 0.5, 1, 0.5),
+                Evaluator.evaluateDiscovery(tracks, events, cutoff, 2).rankings());
+        events.add(new MusicData.PlayEvent("training-only", "c", cutoff.minusSeconds(1)));
+        check(new Evaluator.Report(1, 1, 1, 1, 1),
+                Evaluator.evaluateDiscovery(tracks, events, cutoff, 2).rankings());
     }
 
     private static void rejectsMissingCutoff(List<Track> tracks) throws IOException {
