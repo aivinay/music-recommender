@@ -108,3 +108,22 @@ java -jar music-recommender.jar evaluate --limit 3 --format json \
 ```
 
 Each comparison prints `true` and exits successfully when the result matches.
+
+## Choose a cutoff for your event file
+
+Inspect the event timestamps before choosing a cutoff. Substitute your event file for the demo path when using your own data.
+
+```sh
+java -jar music-recommender.jar validate --events examples/chronological-plays.tsv --format json
+```
+
+The six demo plays span `2025-12-31T23:58:00Z` to `2026-01-01T00:02:00Z` (`earliestUtc` and `latestUtc`). A listener needs training history strictly before the cutoff and a play of a previously unheard track at or after it. At midnight UTC, Maya meets both conditions. Lee has training history but repeats a track, and the newcomer has no earlier plays.
+
+Move the cutoff one second past the last event to see what happens when all plays fall on the training side.
+
+```sh
+java -jar music-recommender.jar evaluate --events examples/chronological-plays.tsv \
+    --cutoff 2026-01-01T00:02:01Z --limit 3 --format json
+```
+
+The report shows `missingDiscovery` of 3 and `eligibleListeners` of 0. Both models report `null` for hit rate and mean reciprocal rank because there are no discoveries to score.
