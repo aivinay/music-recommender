@@ -93,11 +93,24 @@ public final class Evaluator {
         for (var entry : heldOut.entrySet()) {
             String user = entry.getKey();
             String target = entry.getValue();
-            personalized.add(target, recommender.recommend(user, limit).stream()
-                    .map(pick -> pick.track().id()).toList());
+            var picks = recommender.recommend(user, limit);
+            for (int i = 0; i < picks.size(); i++) {
+                if (target.equals(picks.get(i).track().id())) {
+                    personalized.hit(i + 1);
+                    break;
+                }
+            }
             Set<String> excluded = heard.get(user);
-            baseline.add(target, popular.stream()
-                    .filter(id -> !excluded.contains(id)).limit(limit).toList());
+            int rank = 0;
+            for (String id : popular) {
+                if (excluded.contains(id)) continue;
+                rank++;
+                if (target.equals(id)) {
+                    baseline.hit(rank);
+                    break;
+                }
+                if (rank == limit) break;
+            }
         }
         return new Report(listeners, (double) personalized.hits / listeners,
                 personalized.reciprocalRanks / listeners, (double) baseline.hits / listeners,
@@ -135,12 +148,9 @@ public final class Evaluator {
         int hits;
         double reciprocalRanks;
 
-        void add(String target, List<String> ranking) {
-            int index = ranking.indexOf(target);
-            if (index >= 0) {
-                hits++;
-                reciprocalRanks += 1.0 / (index + 1);
-            }
+        void hit(int rank) {
+            hits++;
+            reciprocalRanks += 1.0 / rank;
         }
     }
 }

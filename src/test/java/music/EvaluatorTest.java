@@ -27,6 +27,10 @@ public final class EvaluatorTest {
         check(new Evaluator.Report(1, 1, 1, 0, 0), Evaluator.evaluate(data, 1));
         check(new Evaluator.Report(1, 1, 1, 1, 1.0 / 3), Evaluator.evaluate(data, 3));
 
+        // The heard jazz track precedes the target in popularity order but takes no rank.
+        check(new Evaluator.Report(1, 1, 1, 0, 0), Evaluator.evaluate(data, 2));
+        check(Evaluator.evaluate(data, 3), Evaluator.evaluate(data, 100));
+
         var reversed = new ArrayList<>(history);
         Collections.reverse(reversed);
         check(Evaluator.evaluate(data, 3), Evaluator.evaluate(new MusicData(tracks, reversed), 3));
