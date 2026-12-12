@@ -79,6 +79,7 @@ public final class RecommendationServerTest {
             }
         }
         assertFeedbackGauge();
+        assertFeedbackSnapshot(model);
         assertEscapedTitle();
         assertListenerHistoryExtremes();
     }
@@ -144,6 +145,30 @@ public final class RecommendationServerTest {
                     || !response.headers().firstValue("Content-Type").orElse("").equals("application/json; charset=utf-8")) {
                 throw new AssertionError("Unexpected response for " + path + ": " + response + " " + response.body());
             }
+        }
+    }
+
+    private static void assertFeedbackSnapshot(Recommender model) throws Exception {
+        var hidden = new java.util.HashSet<>(Set.of("t03"));
+        Map<String, Set<String>> feedback = new java.util.HashMap<>(Map.of("maya", hidden));
+        var client = HttpClient.newHttpClient();
+        try (var server = RecommendationServer.start(model, 0, 3, feedback)) {
+            hidden.clear();
+            feedback.clear();
+            assertRanking(request(client, server.port(), "?user=maya").get(),
+                    model.recommend("maya", 3, 3, Set.of("t03")));
+            assertRanking(request(client, server.port(), "?user=theo").get(), model.recommend("theo", 3));
+        }
+        try (var ignored = RecommendationServer.start(model, 0, 3, Map.of("maya", Set.of("missing")))) {
+            throw new AssertionError("Server accepted unknown hidden track");
+        } catch (IllegalArgumentException expected) {
+            if (!expected.getMessage().contains("Unknown hidden track ID 'missing'")) throw expected;
+        }
+        try {
+            model.recommend("maya", 3, 3, Set.of("missing"));
+            throw new AssertionError("Public recommendation accepted unknown hidden track");
+        } catch (IllegalArgumentException expected) {
+            if (!expected.getMessage().contains("Unknown hidden track ID 'missing'")) throw expected;
         }
     }
 

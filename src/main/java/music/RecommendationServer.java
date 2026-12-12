@@ -8,6 +8,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +45,14 @@ final class RecommendationServer implements AutoCloseable {
 
     static RecommendationServer start(Recommender model, int port, int defaultLimit,
                                       Map<String, Set<String>> hiddenByListener) throws IOException {
-        long exclusions = hiddenByListener.values().stream().mapToLong(Set::size).sum();
+        Map<String, Set<String>> copied = new HashMap<>();
+        hiddenByListener.forEach((listener, ids) -> {
+            var hidden = Set.copyOf(ids);
+            model.validateHiddenTracks(hidden);
+            copied.put(listener, hidden);
+        });
+        var feedback = Map.copyOf(copied);
+        long exclusions = feedback.values().stream().mapToLong(Set::size).sum();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         var service = new RecommendationServer(server);
         String versionJson = "{\"revision\":" + RecommendationJson.quote(Main.revision()) + "}";
@@ -71,7 +79,7 @@ final class RecommendationServer implements AutoCloseable {
                     exchange.getResponseHeaders().set("Cache-Control", "no-store");
                     reply(exchange, 200, "{\"status\":\"ready\"}");
                 } else {
-                    service.handle(exchange, model, defaultLimit, hiddenByListener);
+                    service.handle(exchange, model, defaultLimit, feedback);
                 }
             } finally {
                 exchange.close();
@@ -112,7 +120,7 @@ final class RecommendationServer implements AutoCloseable {
                 }
             }
             Set<String> hidden = user == null ? Set.of() : hiddenByListener.getOrDefault(user, Set.of());
-            var picks = model.recommend(user, limit, maxPerArtist, hidden, seeds);
+            var picks = model.recommendWithValidatedFeedback(user, limit, maxPerArtist, hidden, seeds);
             pickCount = picks.size();
             result = RecommendationJson.encode(picks);
             status = 200;

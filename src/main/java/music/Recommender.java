@@ -100,11 +100,21 @@ public final class Recommender {
     /** Gives each distinct unheard favorite one temporary play for this request. */
     public List<Recommendation> recommend(String userId, int limit, int maxPerArtist,
                                           Set<String> hiddenTrackIds, List<String> seedTrackIds) {
+        validateHiddenTracks(hiddenTrackIds);
+        return recommendWithValidatedFeedback(userId, limit, maxPerArtist, hiddenTrackIds, seedTrackIds);
+    }
+
+    void validateHiddenTracks(Set<String> hiddenTrackIds) {
         for (String id : hiddenTrackIds) {
             if (id == null || !catalog.containsKey(id)) {
                 throw new IllegalArgumentException("Unknown hidden track ID '" + id + "'");
             }
         }
+    }
+
+    // The server validates its immutable feedback snapshot before accepting requests.
+    List<Recommendation> recommendWithValidatedFeedback(String userId, int limit, int maxPerArtist,
+                                                         Set<String> hiddenTrackIds, List<String> seedTrackIds) {
         if (maxPerArtist < 1) {
             throw new IllegalArgumentException("Maximum tracks per artist must be at least 1");
         }
