@@ -150,6 +150,7 @@ The `music_feedback_exclusions` gauge counts distinct listener-track pairs loade
 Scrape `curl -fsS "${base_url}/metrics"` for recommendation request counts since startup. For example, after two successful recommendation requests and one invalid request:
 
 ```text
+# HELP music_recommendation_requests_total Successful recommendations and query validation failures. Excludes probes and routing errors.
 # TYPE music_recommendation_requests_total counter
 music_recommendation_requests_total{status="200"} 2
 music_recommendation_requests_total{status="400"} 1

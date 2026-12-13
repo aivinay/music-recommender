@@ -24,7 +24,9 @@ final class RecommendationMetrics {
 
     synchronized String render(int tracks, int tracksWithHistory, int listeningRows, int listeners, long exclusions) {
         var output = new StringBuilder();
-        output.append("# TYPE music_recommendation_requests_total counter\n")
+        output.append("# HELP music_recommendation_requests_total Successful recommendations and query validation failures. ")
+                .append("Excludes probes and routing errors.\n")
+                .append("# TYPE music_recommendation_requests_total counter\n")
                 .append("music_recommendation_requests_total{status=\"200\"} ").append(successful).append('\n')
                 .append("music_recommendation_requests_total{status=\"400\"} ").append(rejected).append('\n')
                 .append("# TYPE music_recommendation_empty_results_total counter\n")
