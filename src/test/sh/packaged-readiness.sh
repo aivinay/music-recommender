@@ -30,6 +30,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 
+last_status=
 deadline=$((SECONDS + 15))
 while (( SECONDS < deadline )); do
     if ! kill -0 "$server_pid" 2>/dev/null; then
@@ -124,10 +125,16 @@ if actual != expected:
 PY
             fi
             exit 0
+        elif [[ $status =~ ^[1-5][0-9][0-9]$ ]]; then
+            last_status=$status
         fi
     fi
     sleep 0.1
 done
 cat "$log" >&2
-echo "Timed out waiting for packaged server readiness" >&2
+if [[ -n "$last_status" ]]; then
+    echo "Timed out waiting for /ready: last HTTP status $last_status" >&2
+else
+    echo "Timed out waiting for /ready: no HTTP response received" >&2
+fi
 exit 1

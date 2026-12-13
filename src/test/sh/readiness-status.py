@@ -11,7 +11,14 @@ import time
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        self.send_response(302 if self.path == os.environ["REDIRECT_PATH"] else 200)
+        status = 302 if self.path == os.environ["REDIRECT_PATH"] else 200
+        if self.path == "/ready" and os.environ["STARTUP"] in ("recover", "disconnect"):
+            if not getattr(self.server, "sent_unavailable", False):
+                self.server.sent_unavailable = True
+                status = 503
+            elif os.environ["STARTUP"] == "disconnect":
+                return
+        self.send_response(status)
         if self.path.startswith("/recommendations?") and os.environ["RANKING_TYPE"]:
             self.send_header("Content-Type", os.environ["RANKING_TYPE"])
         self.end_headers()
@@ -26,6 +33,8 @@ if sys.argv[1:2] == ["-jar"]:
         sys.exit("fixture startup failed")
     if os.environ["STARTUP"] == "delayed":
         time.sleep(0.3)
+    if os.environ["STARTUP"] == "silent":
+        time.sleep(60)
     with HTTPServer(("127.0.0.1", 0), Handler) as server:
         print(f"Listening on http://127.0.0.1:{server.server_port}", flush=True)
         server.serve_forever()
@@ -82,6 +91,9 @@ else:
         for case in cases:
             check(*case)
         check("", ready, version, "", startup="delayed")
+        check("", ready, version, "", startup="recover")
+        check("", ready, version, "Timed out waiting for /ready: last HTTP status 503", startup="disconnect")
+        check("", ready, version, "Timed out waiting for /ready: no HTTP response received", startup="silent")
         failed = check("", ready, version, "Packaged server exited before readiness", startup="exit")
         assert "fixture startup failed" in failed.stderr, failed.stderr
 
