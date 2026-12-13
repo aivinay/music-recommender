@@ -134,6 +134,7 @@ public final class RecommendationServerTest {
         for (String path : List.of("/ready", "/version", "/metrics", "/recommendations")) {
             var request = HttpRequest.newBuilder(uri.resolve(path)).POST(HttpRequest.BodyPublishers.noBody()).build();
             var post = send(client, request).get();
+            assertNoStore(post);
             String allowed = path.equals("/ready") ? "GET, HEAD" : "GET";
             if (post.statusCode() != 405 || !post.headers().firstValue("Allow").orElse("").equals(allowed)) {
                 throw new AssertionError("Unexpected method response for " + path + ": " + post);
@@ -141,6 +142,7 @@ public final class RecommendationServerTest {
         }
         for (String path : List.of("/", "/missing", "/ready/extra", "/version/extra", "/metrics/extra", "/recommendations/extra")) {
             var response = send(client, HttpRequest.newBuilder(uri.resolve(path)).build()).get();
+            assertNoStore(response);
             if (response.statusCode() != 404 || !response.body().equals("{\"error\":\"Unknown path\"}")
                     || !response.headers().firstValue("Content-Type").orElse("").equals("application/json; charset=utf-8")) {
                 throw new AssertionError("Unexpected response for " + path + ": " + response + " " + response.body());

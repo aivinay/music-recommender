@@ -68,15 +68,12 @@ final class RecommendationServer implements AutoCloseable {
                     exchange.getResponseHeaders().set("Allow", readiness ? "GET, HEAD" : "GET");
                     reply(exchange, 405, readiness ? "{\"error\":\"GET or HEAD required\"}" : "{\"error\":\"GET required\"}");
                 } else if (path.equals("/metrics")) {
-                    exchange.getResponseHeaders().set("Cache-Control", "no-store");
                     reply(exchange, 200, "text/plain; version=0.0.4; charset=utf-8",
                             service.metrics.render(model.trackCount(), model.tracksWithHistory(),
                                     model.listeningRowCount(), model.listenerCount(), exclusions));
                 } else if (path.equals("/version")) {
-                    exchange.getResponseHeaders().set("Cache-Control", "no-store");
                     reply(exchange, 200, versionJson);
                 } else if (readiness) {
-                    exchange.getResponseHeaders().set("Cache-Control", "no-store");
                     reply(exchange, 200, "{\"status\":\"ready\"}");
                 } else {
                     service.handle(exchange, model, defaultLimit, feedback);
@@ -129,7 +126,6 @@ final class RecommendationServer implements AutoCloseable {
             status = 400;
         }
         metrics.record(status, pickCount, System.nanoTime() - started);
-        exchange.getResponseHeaders().set("Cache-Control", "no-store");
         reply(exchange, status, result);
     }
 
@@ -174,6 +170,7 @@ final class RecommendationServer implements AutoCloseable {
 
     private static void reply(HttpExchange exchange, int status, String contentType, String text) throws IOException {
         byte[] body = text.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Cache-Control", "no-store");
         exchange.getResponseHeaders().set("Content-Type", contentType);
         if (exchange.getRequestMethod().equals("HEAD")) {
             exchange.getResponseHeaders().set("Content-Length", Integer.toString(body.length));
