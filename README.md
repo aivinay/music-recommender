@@ -160,6 +160,16 @@ The unlabeled counter `music_recommendation_empty_results_total` starts at zero 
 
 Only GET requests to `/recommendations` contribute to these counters. Scrapes and readiness checks leave the counts unchanged.
 
+To monitor the fraction of successful requests that returned no tracks over the last five minutes, replace `music-recommender` in both selectors with your Prometheus scrape job:
+
+```promql
+sum(rate(music_recommendation_empty_results_total{job="music-recommender"}[5m]))
+/
+(sum(rate(music_recommendation_requests_total{job="music-recommender",status="200"}[5m])) > 0)
+```
+
+Both sums cover the same service instances. The comparison keeps the successful request rate as the denominator when it is positive and omits the result when it is zero. For example, with one catalog track already played by Maya, a request for Maya returns no tracks and a request for a new listener returns one. With those two successes in the same scrape interval, the fraction is 1/2 (50%). A request with `limit=0` increments only the 400 counter and leaves the fraction unchanged.
+
 The `music_recommendation_duration_seconds` histogram times each recommendation from handler entry through preparation of its success or error response, before the network write. Its inclusive upper bounds are 1, 5, 10, 25, 50, 100, 250, 500, and 1000 milliseconds, plus infinity. To estimate the 95th percentile in seconds over five minutes, use:
 
 ```promql
