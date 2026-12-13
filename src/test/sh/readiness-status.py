@@ -12,6 +12,8 @@ import time
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(302 if self.path == os.environ["REDIRECT_PATH"] else 200)
+        if self.path.startswith("/recommendations?") and os.environ["RANKING_TYPE"]:
+            self.send_header("Content-Type", os.environ["RANKING_TYPE"])
         self.end_headers()
         bodies = {"/ready": os.environ["READY_BODY"].encode(), "/version": os.environ["VERSION_BODY"].encode()}
         bodies["/recommendations?user=maya&limit=3"] = os.environ.get("RANKING_BODY", "").encode()
@@ -54,12 +56,14 @@ else:
             ("", ready, '{"revision":"fixture","revision":"stale"}', "expected one string revision field"),
             ("", ready, '{"revision":123}', "expected one string revision field"),
         ]
-        def check(path, body, version_body, diagnostic, startup="normal", ranking="", reference=None):
+        def check(path, body, version_body, diagnostic, startup="normal", ranking="", reference=None,
+                  ranking_type="application/json"):
             run = subprocess.run(
                 ["bash", "src/test/sh/packaged-readiness.sh", str(Path(__file__).resolve()), "fixture.jar", "fixture",
                  *([str(reference)] if reference is not None else [])],
                 env={**os.environ, "REDIRECT_PATH": path, "READY_BODY": body, "VERSION_BODY": version_body,
-                     "PID_FILE": str(pid_file), "STARTUP": startup, "RANKING_BODY": ranking, "TMPDIR": directory},
+                     "PID_FILE": str(pid_file), "STARTUP": startup, "RANKING_BODY": ranking,
+                     "RANKING_TYPE": ranking_type, "TMPDIR": directory},
                 capture_output=True, text=True, timeout=20,
             )
             assert run.returncode == (1 if diagnostic else 0), run.stderr
@@ -96,3 +100,10 @@ else:
             ]:
                 reference.write_text(saved)
                 check("", ready, version, diagnostic, ranking=body, reference=reference)
+            reference.write_text(valid)
+            for ranking_type, diagnostic in [
+                ("Application/JSON; charset=utf-8", ""),
+                ("text/plain", "Expected application/json from /recommendations, got text/plain"),
+                ("", "Expected application/json from /recommendations, got (missing)"),
+            ]:
+                check("", ready, version, diagnostic, ranking=valid, reference=reference, ranking_type=ranking_type)

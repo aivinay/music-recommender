@@ -74,13 +74,15 @@ if actual != expected:
     sys.exit(f"Packaged HTTP revision {actual!r} differs from expected revision {expected!r}")
 ' "$expected_revision" < "$body"
             if (( $# >= 4 )); then
-                status=$(curl --noproxy '*' -fsS --max-time 3 -o "$body" -w '%{http_code}' \
+                metadata=$(curl --noproxy '*' -fsS --max-time 3 -o "$body" -w '%{http_code} %{content_type}' \
                     "http://127.0.0.1:$port/recommendations?user=maya&limit=3")
+                status=${metadata%% *}
+                content_type=${metadata#* }
                 if [[ $status != 200 ]]; then
                     echo "Expected HTTP 200 for Maya's recommendations" >&2
                     exit 1
                 fi
-                python3 - "$body" "$4" <<'PY'
+                python3 - "$body" "$4" "$content_type" <<'PY'
 import json
 import sys
 from decimal import Decimal, InvalidOperation
@@ -110,6 +112,10 @@ def load_report(path, label):
         return report
     except (OSError, ValueError, InvalidOperation) as error:
         sys.exit(f"Invalid {label}: {error}")
+
+content_type = sys.argv[3]
+if content_type.partition(";")[0].strip().lower() != "application/json":
+    sys.exit(f"Expected application/json from /recommendations, got {content_type or '(missing)'}")
 
 actual = load_report(sys.argv[1], "HTTP ranking response")
 expected = load_report(sys.argv[2], f"ranking reference {sys.argv[2]}")
