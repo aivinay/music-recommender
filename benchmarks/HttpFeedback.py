@@ -57,11 +57,19 @@ with tempfile.TemporaryDirectory() as directory:
                     elapsed = perf_counter_ns() - start
                 finally:
                     conn.close()
-                assert response.status == 200, body
+                if response.status != 200:
+                    raise SystemExit(f"{user}: expected HTTP 200, got {response.status}")
                 if expected is None:
-                    assert [pick["id"] for pick in json.loads(body)["recommendations"]] == ["00000"]
+                    try:
+                        picks = json.loads(body)["recommendations"]
+                    except (ValueError, TypeError, KeyError):
+                        raise SystemExit(f"{user}: invalid recommendation response")
+                    if (not isinstance(picks, list) or len(picks) != 1
+                            or not isinstance(picks[0], dict) or picks[0].get("id") != "00000"):
+                        raise SystemExit(f"{user}: expected one recommendation with ID 00000")
                     expected = body
-                assert body == expected
+                elif body != expected:
+                    raise SystemExit(f"{user}: response differs from the initial unfiltered ranking")
                 if iteration >= 15:
                     samples.append(elapsed)
         for user, samples in timings.items():
