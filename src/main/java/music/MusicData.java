@@ -107,10 +107,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     }
 
     static void forEachEvent(Path events, List<Track> catalog, Consumer<PlayEvent> consume) throws IOException {
-        Set<String> trackIds = new HashSet<>();
-        for (Track track : catalog) {
-            trackIds.add(track.id());
-        }
+        Set<String> trackIds = catalogIds(catalog);
         forEachRow(events, "user_id\ttrack_id\tplayed_at", fields -> {
             if (!trackIds.contains(fields[1])) {
                 throw new IllegalArgumentException("Unknown track ID '" + fields[1] + "'");

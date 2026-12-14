@@ -76,6 +76,16 @@ public final class MusicDataTest {
             var plays = MusicData.loadEvents(file, catalog);
             var expected = new MusicData.PlayEvent("u1", "t1", java.time.Instant.parse("2026-01-01T00:00:00Z"));
             check(plays.equals(List.of(expected, expected)), "Preserve repeated plays and normalize offsets");
+            var ambiguous = List.of(catalog.get(0), new Track("t1", "Other title", "Artist", "Genre"));
+            for (String contents : List.of(header, header + row)) {
+                Files.writeString(file, contents);
+                try {
+                    MusicData.loadEvents(file, ambiguous);
+                    throw new AssertionError("Accepted duplicate catalog ID");
+                } catch (IllegalArgumentException error) {
+                    check(error.getMessage().contains("Duplicate track ID 't1'"), "Unexpected catalog error: " + error);
+                }
+            }
             for (String invalid : List.of("t2\t2026-01-01T00:00:00Z", "t1\t2026-01-01T00:00:00",
                     "t1\t2026-02-30T00:00:00Z")) {
                 Files.writeString(file, header + row + "u1\t" + invalid + "\n");
