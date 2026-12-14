@@ -2,10 +2,30 @@
 from http.client import HTTPConnection
 import json
 from pathlib import Path
+from queue import Empty, Queue
+import re
 from statistics import median
 import subprocess
 import tempfile
+from threading import Thread
 from time import perf_counter_ns
+
+
+def startup_port(server):
+    # A partial line can block readline even after the pipe becomes readable.
+    lines = Queue(maxsize=1)
+    reader = Thread(target=lambda: lines.put(server.stdout.readline(256)), daemon=True)
+    reader.start()
+    try:
+        line = lines.get(timeout=15)
+    except Empty:
+        raise SystemExit("Timed out waiting for the server address; check the server startup logs.")
+    if not line:
+        raise SystemExit("Server closed stdout before announcing its address; run make build and check stderr.")
+    match = re.fullmatch(rb"Listening on http://127\.0\.0\.1:([0-9]{1,5})\r?\n", line)
+    if not match or not 1 <= int(match[1]) <= 65535:
+        raise SystemExit("Unexpected server startup output; expected a loopback listening address.")
+    return int(match[1])
 
 
 with tempfile.TemporaryDirectory() as directory:
@@ -16,11 +36,14 @@ with tempfile.TemporaryDirectory() as directory:
     listens.write_text("user_id\ttrack_id\tplays\n")
     feedback.write_text("user_id\ttrack_id\n" + "".join(
         f"filtered\t{i:05d}\n" for i in range(1, 20_001)))
-    server = subprocess.Popen(["java", "-jar", "build/music-recommender.jar", "serve", "--port", "0",
-                               "--tracks", tracks, "--listens", listens, "--feedback", feedback],
-                              stdout=subprocess.PIPE, text=True)
     try:
-        port = int(server.stdout.readline().strip().rsplit(":", 1)[1])
+        server = subprocess.Popen(["java", "-jar", "build/music-recommender.jar", "serve", "--port", "0",
+                                   "--tracks", tracks, "--listens", listens, "--feedback", feedback],
+                                  stdout=subprocess.PIPE)
+    except OSError as error:
+        raise SystemExit(f"Could not start Java: {error}")
+    try:
+        port = startup_port(server)
         timings = {"unfiltered": [], "filtered": []}
         expected = None
         for iteration in range(45):
@@ -45,4 +68,9 @@ with tempfile.TemporaryDirectory() as directory:
             print(f"{user}: median {median(samples) / 1e6:.3f} ms per request")
     finally:
         server.terminate()
-        server.wait(timeout=10)
+        try:
+            server.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait()
+        server.stdout.close()
