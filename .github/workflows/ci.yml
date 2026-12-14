@@ -69,7 +69,13 @@ jobs:
           name: music-recommender
       - name: Verify the downloaded JAR
         run: |
-          sha256sum -c music-recommender.jar.sha256
+          required=(music-recommender.jar QUICKSTART.md packaged-readiness.sh build-info.txt
+                    examples/{tracks,listens,chronological-plays}.tsv
+                    reports/{maya,aggregate,chronological}.json)
+          # Compare full filename lists so a duplicate cannot mask an omission.
+          diff -u <(printf '%s\n' "${required[@]}" | LC_ALL=C sort) \
+                  <(cut -c67- music-recommender.jar.sha256 | LC_ALL=C sort)
+          sha256sum --strict -c music-recommender.jar.sha256
           test -s QUICKSTART.md && test -r QUICKSTART.md
           test "$(java -jar music-recommender.jar --version)" = "$GITHUB_SHA"
           grep -Fx "source.sha = $GITHUB_SHA" build-info.txt
