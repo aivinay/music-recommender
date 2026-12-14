@@ -24,9 +24,18 @@ final class RecommendationServer implements AutoCloseable {
 
     private RecommendationServer(HttpServer server) {
         this.server = server;
-        workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
-                new ArrayBlockingQueue<>(32), new ThreadPoolExecutor.CallerRunsPolicy());
+        workers = newWorkers(metrics);
         server.setExecutor(workers);
+    }
+
+    static ThreadPoolExecutor newWorkers(RecommendationMetrics metrics) {
+        return new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(32),
+                (task, pool) -> {
+                    if (!pool.isShutdown()) {
+                        metrics.recordCallerRun();
+                        task.run();
+                    }
+                });
     }
 
     int port() {

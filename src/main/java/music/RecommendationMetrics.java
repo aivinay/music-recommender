@@ -4,10 +4,15 @@ final class RecommendationMetrics {
     private static final String DURATION = "music_recommendation_duration_seconds";
     private static final int[] BOUNDS_MS = {1, 5, 10, 25, 50, 100, 250, 500, 1000};
     private final long[] buckets = new long[BOUNDS_MS.length];
+    private long callerRuns;
     private long successful;
     private long rejected;
     private long emptyResults;
     private double totalSeconds;
+
+    synchronized void recordCallerRun() {
+        callerRuns++;
+    }
 
     synchronized void record(int status, int pickCount, long elapsedNanos) {
         if (status == 200) {
@@ -43,6 +48,9 @@ final class RecommendationMetrics {
         return output.append(DURATION).append("_bucket{le=\"+Inf\"} ").append(count).append('\n')
                 .append(DURATION).append("_count ").append(count).append('\n')
                 .append(DURATION).append("_sum ").append(totalSeconds).append('\n')
+                .append("# HELP music_http_caller_runs_total HTTP tasks run by the submitting thread when the worker queue is full.\n")
+                .append("# TYPE music_http_caller_runs_total counter\n")
+                .append("music_http_caller_runs_total ").append(callerRuns).append('\n')
                 .append("# TYPE music_catalog_tracks gauge\n")
                 .append("music_catalog_tracks ").append(tracks).append('\n')
                 .append("# HELP music_catalog_tracks_with_history Distinct catalog tracks with listening history in the loaded snapshot.\n")

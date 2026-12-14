@@ -1,7 +1,12 @@
 package music;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
 public final class RecommendationMetricsTest {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        testCallerRuns();
         var metrics = new RecommendationMetrics();
         int[] bounds = {1, 5, 10, 25, 50, 100, 250, 500, 1000};
         long totalNanos = 0;
@@ -25,5 +30,45 @@ public final class RecommendationMetricsTest {
         double sum = lines.stream().filter(line -> line.startsWith(prefix))
                 .mapToDouble(line -> Double.parseDouble(line.substring(prefix.length()))).findFirst().orElseThrow();
         if (!(Math.abs(sum - totalNanos / 1e9) < 1e-12)) throw new AssertionError("Incorrect sum: " + sum);
+    }
+
+    private static void testCallerRuns() throws Exception {
+        var metrics = new RecommendationMetrics();
+        var pool = RecommendationServer.newWorkers(metrics);
+        var release = new CountDownLatch(1);
+        var started = new CountDownLatch(2);
+        try {
+            for (int i = 0; i < 2; i++) {
+                pool.execute(() -> {
+                    started.countDown();
+                    try {
+                        release.await(10, TimeUnit.SECONDS);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+            }
+            if (!started.await(5, TimeUnit.SECONDS)) throw new AssertionError("Workers did not start");
+            for (int i = 0; i < 32; i++) pool.execute(() -> {});
+            assertCallerRuns(metrics, 0);
+            var runner = new AtomicReference<Thread>();
+            pool.execute(() -> runner.set(Thread.currentThread()));
+            if (runner.get() != Thread.currentThread()) throw new AssertionError("Expected submitting thread");
+            assertCallerRuns(metrics, 1);
+            pool.shutdown();
+            pool.execute(() -> { throw new AssertionError("Task ran after shutdown"); });
+            assertCallerRuns(metrics, 1);
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+            if (!pool.awaitTermination(5, TimeUnit.SECONDS)) throw new AssertionError("Workers did not stop");
+        }
+    }
+
+    private static void assertCallerRuns(RecommendationMetrics metrics, int expected) {
+        String sample = "music_http_caller_runs_total " + expected;
+        if (metrics.render(0, 0, 0, 0, 0).lines().noneMatch(sample::equals)) {
+            throw new AssertionError("Expected " + sample);
+        }
     }
 }
