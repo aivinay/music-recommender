@@ -34,3 +34,16 @@ cmp "$work/original.tsv" "$feedback"
 check_mode
 "$java_bin" -jar "$jar" unhide maya t04 --feedback "$feedback"
 check_mode
+
+# Reject directories before creating the sibling writer lock.
+mkdir "$work/target"
+ln -s target "$work/alias"
+for action in hide unhide; do
+    for path in "$work/target" "$work/alias"; do
+        status=0
+        "$java_bin" -jar "$jar" "$action" maya t03 --feedback "$path" 2>"$work/error" || status=$?
+        [[ $status == 1 ]]
+        grep -Fq "$path: expected a TSV file, found a directory" "$work/error"
+        [[ ! -e "$work/target.lock" && ! -e "$work/alias.lock" ]]
+    done
+done

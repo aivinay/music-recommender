@@ -188,6 +188,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         if (catalog.stream().noneMatch(track -> track.id().equals(trackId))) {
             throw new IllegalArgumentException("Unknown track ID '" + trackId + "'");
         }
+        rejectDirectory(feedback);
         Path target = feedback.toAbsolutePath();
         if (Files.isSymbolicLink(target)) target = target.toRealPath();
         Path lock = target.resolveSibling(target.getFileName() + ".lock");
@@ -248,10 +249,14 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         return rows;
     }
 
-    private static long forEachRow(Path path, String header, RowConsumer<String[]> consume) throws IOException {
+    private static void rejectDirectory(Path path) throws IOException {
         if (Files.isDirectory(path)) {
             throw new IOException(path + ": expected a TSV file, found a directory");
         }
+    }
+
+    private static long forEachRow(Path path, String header, RowConsumer<String[]> consume) throws IOException {
+        rejectDirectory(path);
         String[] columns = header.split("\t");
         try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             String firstLine = reader.readLine();
