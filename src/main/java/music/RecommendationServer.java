@@ -117,7 +117,7 @@ final class RecommendationServer implements AutoCloseable {
                     }
                     String value = parts.length == 2 ? decodeQueryComponent(parts[1]) : "";
                     switch (name) {
-                        case "user" -> user = MusicData.parseRecommendationListener(value);
+                        case "user" -> user = MusicData.parseListenerId(value);
                         case "seed-track" -> seeds.add(value);
                         case "limit" -> limit = parseInteger("limit", value);
                         case "max-per-artist" -> maxPerArtist = parseInteger("max-per-artist", value);

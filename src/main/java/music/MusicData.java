@@ -160,7 +160,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         });
     }
 
-    static String parseRecommendationListener(String value) {
+    static String parseListenerId(String value) {
         if (value.isBlank()) throw new IllegalArgumentException("User ID must not be blank");
         if (!value.equals(value.strip())) {
             throw new IllegalArgumentException("User ID must not have leading or trailing whitespace");
@@ -177,9 +177,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
 
     static synchronized void setTrackHidden(Path feedback, String user, String trackId, List<Track> catalog, boolean hidden)
             throws IOException {
-        if (user.isBlank() || !user.equals(user.strip()) || containsTsvDelimiter(user)) {
-            throw new IllegalArgumentException("Listener ID must fit in one feedback field");
-        }
+        parseListenerId(user);
         if (catalog.stream().noneMatch(track -> track.id().equals(trackId))) {
             throw new IllegalArgumentException("Unknown track ID '" + trackId + "'");
         }

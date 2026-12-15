@@ -31,6 +31,13 @@ with tempfile.TemporaryDirectory() as directory:
     catalog = Path(directory) / "tracks.tsv"
     listens = Path(directory) / "listens.tsv"
     feedback = Path(directory) / "feedback.tsv"
+    for action in ("hide", "unhide"):
+        for invalid_id in ("--listener=", " maya", "maya ", "ma\tya", "ma\rya", "ma\nya"):
+            result = subprocess.run([*command[:-1], action, invalid_id, "x", "--tracks", catalog,
+                                     "--feedback", feedback], capture_output=True, text=True, timeout=10)
+            assert result.returncode == 2 and not result.stdout and "User ID" in result.stderr, result
+    assert not list(Path(directory).iterdir())
+
     title = 'Café 東京 "Live" \\ Encore'
     catalog.write_text(f"id\ttitle\tartist\tgenre\nx\t{title}\tArtist\tJazz\n", encoding="utf-8")
     listens.write_text("user_id\ttrack_id\tplays\n")

@@ -86,9 +86,8 @@ public final class Main {
                     } else if (user.isBlank() || user.startsWith("--")) {
                         throw new IllegalArgumentException(args[0] + " requires a listener ID");
                     }
-                    if (args[0].equals("recommend")) {
-                        user = MusicData.parseRecommendationListener(user);
-                    } else {
+                    user = MusicData.parseListenerId(user);
+                    if (!args[0].equals("recommend")) {
                         if (next == args.length) throw new IllegalArgumentException(args[0] + " requires a track ID");
                         feedbackTrack = args[next++];
                         if (feedbackTrack.startsWith("--track=")) {
