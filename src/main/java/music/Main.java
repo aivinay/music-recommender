@@ -151,11 +151,11 @@ public final class Main {
                     throw new IllegalArgumentException("Unsupported validate option: " + option);
                 }
                 switch (option) {
-                    case "--tracks" -> tracks = Path.of(value);
-                    case "--listens" -> listens = Path.of(value);
+                    case "--tracks" -> tracks = parseDatasetPath(option, value);
+                    case "--listens" -> listens = parseDatasetPath(option, value);
                     case "--feedback" -> {
                         if (args[0].equals("evaluate")) throw new IllegalArgumentException("--feedback requires validate, serve, recommend, hide, or unhide");
-                        feedback = Path.of(value);
+                        feedback = parseDatasetPath(option, value);
                     }
                     case "--format" -> {
                         if (!Set.of("recommend", "evaluate", "validate").contains(args[0])) {
@@ -167,7 +167,7 @@ public final class Main {
                             default -> throw new IllegalArgumentException("--format requires text or json");
                         };
                     }
-                    case "--events" -> events = Path.of(value);
+                    case "--events" -> events = parseDatasetPath(option, value);
                     case "--cutoff" -> {
                         try {
                             cutoff = OffsetDateTime.parse(value).toInstant();
@@ -355,6 +355,13 @@ public final class Main {
             else out.printf("UTC event range: %s to %s%n", earliest, latest);
             if (eventTracks != null) out.println("Catalog tracks with events: " + eventTracks.size());
         }
+    }
+
+    private static Path parseDatasetPath(String option, String value) {
+        if (value.isEmpty()) {
+            throw new IllegalArgumentException(option + " requires a nonempty file path");
+        }
+        return Path.of(value);
     }
 
     private static int parsePositive(String option, String value) {

@@ -31,11 +31,15 @@ demo_coverage = summary("--events", "examples/chronological-plays.tsv", "--catal
 assert (demo_coverage["tracks"], demo_coverage["events"], demo_coverage["tracksWithEvents"]) == (14, 6, 5)
 with tempfile.TemporaryDirectory() as directory:
     for option in ("--tracks", "--listens", "--events", "--feedback"):
+        empty = validate(option, "", "--format", "json")
+        assert empty.returncode == 2 and not empty.stdout, empty
+        assert f"{option} requires a nonempty file path" in empty.stderr, empty.stderr
+
         result = validate(option, directory, "--format", "json")
         assert result.returncode == 1 and not result.stdout, result
         assert f"{directory}: expected a TSV file, found a directory" in result.stderr, result.stderr
 
-    catalog = Path(directory) / "catalog.tsv"
+    catalog = Path(directory) / "track catalog.tsv "
     events = Path(directory) / "events.tsv"
     catalog.write_text("id\ttitle\tartist\tgenre\nx\tTitle\tArtist\tGenre\n")
     header = "user_id\ttrack_id\tplayed_at\n"
