@@ -244,6 +244,9 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     }
 
     private static long forEachRow(Path path, String header, RowConsumer<String[]> consume) throws IOException {
+        if (Files.isDirectory(path)) {
+            throw new IOException(path + ": expected a TSV file, found a directory");
+        }
         String[] columns = header.split("\t");
         try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             String firstLine = reader.readLine();

@@ -30,6 +30,11 @@ assert events_demo.returncode == 0 and events_demo.stdout.splitlines() == [
 demo_coverage = summary("--events", "examples/chronological-plays.tsv", "--catalog-coverage")
 assert (demo_coverage["tracks"], demo_coverage["events"], demo_coverage["tracksWithEvents"]) == (14, 6, 5)
 with tempfile.TemporaryDirectory() as directory:
+    for option in ("--tracks", "--listens", "--events", "--feedback"):
+        result = validate(option, directory, "--format", "json")
+        assert result.returncode == 1 and not result.stdout, result
+        assert f"{directory}: expected a TSV file, found a directory" in result.stderr, result.stderr
+
     catalog = Path(directory) / "catalog.tsv"
     events = Path(directory) / "events.tsv"
     catalog.write_text("id\ttitle\tartist\tgenre\nx\tTitle\tArtist\tGenre\n")
