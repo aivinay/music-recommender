@@ -142,8 +142,15 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         return Map.copyOf(hidden);
     }
 
-    static long validateFeedback(Path feedback, List<Track> catalog) throws IOException {
-        return forEachFeedback(feedback, catalog, row -> {});
+    record FeedbackSummary(long rows, int exclusions) {}
+
+    static FeedbackSummary validateFeedback(Path feedback, List<Track> catalog, boolean countExclusions) throws IOException {
+        if (!countExclusions) {
+            return new FeedbackSummary(forEachFeedback(feedback, catalog, row -> {}), 0);
+        }
+        Set<UserTrack> pairs = new HashSet<>();
+        long rows = forEachFeedback(feedback, catalog, pairs::add);
+        return new FeedbackSummary(rows, pairs.size());
     }
 
     private static long forEachFeedback(Path feedback, List<Track> catalog, RowConsumer<UserTrack> consume)

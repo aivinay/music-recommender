@@ -108,6 +108,14 @@ with tempfile.TemporaryDirectory() as directory:
         assert summary(*args) == {"tracks": 14, "listeningRows": 24, "feedbackRows": count}
         report = validate(*args)
         assert report.returncode == 0 and report.stdout.splitlines()[-1] == f"Feedback rows: {count}"
+    for content, rows, exclusions in [("", 0, 0), ("maya\tt01\n" * 2 + "theo\tt01\n", 3, 2)]:
+        feedback.write_text("user_id\ttrack_id\n" + content)
+        args = ("--feedback", feedback, "--feedback-exclusions")
+        assert summary(*args) == {"tracks": 14, "listeningRows": 24, "feedbackExclusions": exclusions}
+        both = summary(*args, "--feedback-count")
+        assert (both["feedbackRows"], both["feedbackExclusions"]) == (rows, exclusions)
+        assert f"Feedback exclusions: {exclusions}" in validate(*args).stdout.splitlines()
+    assert validate("--feedback-exclusions").returncode == 2
     assert validate("--feedback-count").returncode == 2
     history.write_text("user_id\ttrack_id\tplays\nmaya\tmissing\t1\n")
     feedback.write_text("user_id\ttrack_id\nmaya\tt01\n")

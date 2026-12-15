@@ -37,6 +37,7 @@ public final class Main {
               --listens FILE    Listening history (default examples/listens.tsv)
               --feedback FILE   Listener feedback for validate, serve, recommend, hide, and unhide
               --feedback-count  Report validated rows from --feedback FILE
+              --feedback-exclusions  Report distinct listener-track pairs from --feedback FILE
               --catalog-coverage  Count distinct tracks in listening history or events
               --events FILE     Timestamped plays for chronological evaluation
               --format FORMAT   Output for recommend, evaluate, or validate: text (default) or json
@@ -110,7 +111,6 @@ public final class Main {
             int limit = 5;
             int maxPerArtist = Integer.MAX_VALUE;
             boolean coverage = false;
-            boolean feedbackCount = false;
             boolean jsonReport = false;
             int port = 8080;
             Set<String> seenOptions = new HashSet<>();
@@ -124,9 +124,8 @@ public final class Main {
                 if (!option.equals("--seed-track") && !seenOptions.add(option)) {
                     throw new IllegalArgumentException("Duplicate option: " + option);
                 }
-                if (option.equals("--feedback-count")) {
-                    if (!validate) throw new IllegalArgumentException("--feedback-count requires validate");
-                    feedbackCount = true;
+                if (option.equals("--feedback-count") || option.equals("--feedback-exclusions")) {
+                    if (!validate) throw new IllegalArgumentException(option + " requires validate");
                     continue;
                 }
                 if (option.equals("--catalog-coverage")) {
@@ -196,6 +195,11 @@ public final class Main {
                 }
             }
 
+            boolean feedbackCount = seenOptions.contains("--feedback-count");
+            boolean feedbackExclusions = seenOptions.contains("--feedback-exclusions");
+            if (feedbackExclusions && feedback == null) {
+                throw new IllegalArgumentException("--feedback-exclusions requires --feedback FILE");
+            }
             if (feedbackCount && feedback == null) {
                 throw new IllegalArgumentException("--feedback-count requires --feedback FILE");
             }
@@ -249,15 +253,18 @@ public final class Main {
             if (validate) {
                 var catalog = MusicData.loadCatalog(tracks);
                 var summary = MusicData.forEachHistory(history, catalog, row -> {});
-                long feedbackRows = feedback == null ? 0 : MusicData.validateFeedback(feedback, catalog);
+                var feedbackSummary = feedback == null ? new MusicData.FeedbackSummary(0, 0)
+                        : MusicData.validateFeedback(feedback, catalog, feedbackExclusions);
                 if (jsonReport) {
                     String extra = coverage ? ",\"tracksWithHistory\":" + summary.tracksWithHistory() : "";
-                    if (feedbackCount) extra += ",\"feedbackRows\":" + feedbackRows;
+                    if (feedbackCount) extra += ",\"feedbackRows\":" + feedbackSummary.rows();
+                    if (feedbackExclusions) extra += ",\"feedbackExclusions\":" + feedbackSummary.exclusions();
                     out.printf(Locale.ROOT, "{\"tracks\":%d,\"listeningRows\":%d%s}%n", catalog.size(), summary.rows(), extra);
                 } else {
                     out.printf(Locale.ROOT, "Valid dataset: %d tracks, %d listening rows.%n", catalog.size(), summary.rows());
                     if (coverage) out.println("Catalog tracks with history: " + summary.tracksWithHistory());
-                    if (feedbackCount) out.println("Feedback rows: " + feedbackRows);
+                    if (feedbackCount) out.println("Feedback rows: " + feedbackSummary.rows());
+                    if (feedbackExclusions) out.println("Feedback exclusions: " + feedbackSummary.exclusions());
                 }
                 return reportStatus(out, err);
             }

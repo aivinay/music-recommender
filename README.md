@@ -109,6 +109,8 @@ Add `--feedback FILE` if the deployment uses feedback. For automated preflight c
 
 To verify the size of a feedback import, run `java -jar build/music-recommender.jar validate --feedback feedback.tsv --feedback-count --format json`. The `feedbackRows` field counts data rows, including repeated listener-track pairs. A header-only file reports zero. Omit `--format json` for a text report.
 
+To preview the server’s `music_feedback_exclusions` gauge before restart, run `validate --feedback feedback.tsv --feedback-exclusions --format json`. The `feedbackExclusions` field counts distinct listener-track pairs. Add `--feedback-count` to see both counts: two rows for Maya hiding the same track and one for Theo hiding it produce three rows and two exclusions.
+
 To check how many distinct catalog tracks appear in the aggregate listening history, run the following command. Compare `tracksWithHistory` with `tracks` to spot a partial import. Multiple listeners playing the same track count once.
 
 ```sh
