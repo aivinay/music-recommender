@@ -44,7 +44,11 @@ final class RecommendationServer implements AutoCloseable {
 
     @Override
     public void close() {
-        server.stop(0);
+        stop(0);
+    }
+
+    void stop(int graceSeconds) {
+        server.stop(graceSeconds);
         workers.shutdownNow();
     }
 

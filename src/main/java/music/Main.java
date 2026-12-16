@@ -281,6 +281,7 @@ public final class Main {
                         err.println("Could not write the HTTP server startup URL to stdout");
                         return 1;
                     }
+                    Runtime.getRuntime().addShutdownHook(new Thread(() -> server.stop(1), "http-shutdown"));
                     return 0;
                 } catch (IOException e) {
                     err.println("Could not start HTTP server on 127.0.0.1:" + port + ": " + e.getMessage());

@@ -44,6 +44,7 @@ test: build
 	@python3 src/test/sh/evaluation-json.py "$(JAVA)" "$(ARTIFACT)"
 	@python3 src/test/sh/feedback-large.py "$(JAVA)" "$(ARTIFACT)"
 	@python3 src/test/sh/feedback-restart.py "$(JAVA)" "$(ARTIFACT)"
+	@python3 src/test/sh/http-shutdown.py "$(JAVA)" "$(ARTIFACT)"
 	@bash src/test/sh/feedback-write-failure.sh "$(JAVA)" "$(ARTIFACT)"
 	@python3 src/test/sh/readiness-status.py
 	@bash src/test/sh/packaged-readiness.sh "$(JAVA)" "$(ARTIFACT)"
