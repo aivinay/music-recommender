@@ -39,6 +39,10 @@ Maya’s top three tracks start as `t03`, `t10`, and `t14`. From the extracted d
 
 With `t03` hidden, the first command that prints a result shows `["t10","t14","t04"]`. After restoring `t03`, the comparison prints `true` if the full ranking matches, including scores and explanations.
 
+For persistent feedback, keep `feedback.tsv` and its sibling `feedback.tsv.lock` together. The TSV stores the exclusions. After the last exclusion is removed, it contains only the header. Each `hide` or `unhide` process takes a lock on the sibling file so concurrent updates run one at a time. The lock file remains after the command exits. Leave it in place while writers may run, even when it appears idle.
+
+Give the writer access to create files in the containing directory and rename them there. It writes the updated TSV to a temporary file in that directory, then atomically replaces `feedback.tsv`.
+
 ## Validate listening history before serving it
 
 From the extracted directory, check the listening history against the catalog. To check your own history, replace the path after `--listens`.
