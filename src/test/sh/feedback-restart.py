@@ -13,10 +13,10 @@ command = [sys.argv[1], "-jar", sys.argv[2]]
 
 
 @contextmanager
-def serve(feedback):
+def serve(feedback, port=0):
     log = feedback.with_name("server.log")
     with log.open("w") as output:
-        server = subprocess.Popen([*command, "serve", "--port", "0", "--feedback", feedback],
+        server = subprocess.Popen([*command, "serve", "--port", str(port), "--feedback", feedback],
                                   stdout=output)
         try:
             deadline = time.monotonic() + 15
@@ -30,9 +30,14 @@ def serve(feedback):
             else:
                 raise AssertionError(f"Timed out waiting for listening port: {log.read_text()!r}")
             yield int(match[1])
+            if server.poll() is not None:
+                raise AssertionError(f"Server exited before SIGTERM with status {server.returncode}")
+            server.terminate()
+            server.wait(timeout=3)
         finally:
-            server.kill()
-            server.wait(timeout=5)
+            if server.poll() is None:
+                server.kill()
+                server.wait(timeout=5)
 
 
 def get(port, path):
@@ -60,5 +65,6 @@ with tempfile.TemporaryDirectory() as directory:
         check_snapshot(port, "t03", 0)
         subprocess.run([*command, "hide", "maya", "t03", "--feedback", feedback], check=True, timeout=10)
         check_snapshot(port, "t03", 0)
-    with serve(feedback) as port:
-        check_snapshot(port, "t10", 1)
+    with serve(feedback, port) as restarted_port:
+        assert restarted_port == port
+        check_snapshot(restarted_port, "t10", 1)
