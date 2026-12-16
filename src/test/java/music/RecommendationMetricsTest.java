@@ -1,6 +1,7 @@
 package music;
 
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -16,7 +17,7 @@ public final class RecommendationMetricsTest {
             metrics.record(400, 0, nanos + 1);
             totalNanos += 2 * nanos + 1;
         }
-        var lines = metrics.render(0, 0, 0, 0, 0).lines().toList();
+        var lines = metrics.render(0, 0, 0, 0, 0, 0).lines().toList();
         String name = "music_recommendation_duration_seconds";
         for (int i = 0; i < bounds.length; i++) {
             String bucket = name + "_bucket{le=\"" + bounds[i] / 1000.0 + "\"} " + (2 * i + 1);
@@ -49,7 +50,9 @@ public final class RecommendationMetricsTest {
                 });
             }
             if (!started.await(5, TimeUnit.SECONDS)) throw new AssertionError("Workers did not start");
-            for (int i = 0; i < 32; i++) pool.execute(() -> {});
+            pool.execute(() -> {});
+            assertQueueDepth(metrics, pool, 1);
+            for (int i = 1; i < 32; i++) pool.execute(() -> {});
             assertCallerRuns(metrics, 0);
             var runner = new AtomicReference<Thread>();
             pool.execute(() -> runner.set(Thread.currentThread()));
@@ -58,6 +61,9 @@ public final class RecommendationMetricsTest {
             pool.shutdown();
             pool.execute(() -> { throw new AssertionError("Task ran after shutdown"); });
             assertCallerRuns(metrics, 1);
+            release.countDown();
+            if (!pool.awaitTermination(5, TimeUnit.SECONDS)) throw new AssertionError("Queue did not drain");
+            assertQueueDepth(metrics, pool, 0);
         } finally {
             release.countDown();
             pool.shutdownNow();
@@ -65,9 +71,16 @@ public final class RecommendationMetricsTest {
         }
     }
 
+    private static void assertQueueDepth(RecommendationMetrics metrics, ThreadPoolExecutor pool, int expected) {
+        String sample = "music_http_queue_depth " + expected;
+        if (metrics.render(0, 0, 0, 0, 0, pool.getQueue().size()).lines().noneMatch(sample::equals)) {
+            throw new AssertionError("Expected " + sample);
+        }
+    }
+
     private static void assertCallerRuns(RecommendationMetrics metrics, int expected) {
         String sample = "music_http_caller_runs_total " + expected;
-        if (metrics.render(0, 0, 0, 0, 0).lines().noneMatch(sample::equals)) {
+        if (metrics.render(0, 0, 0, 0, 0, 0).lines().noneMatch(sample::equals)) {
             throw new AssertionError("Expected " + sample);
         }
     }

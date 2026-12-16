@@ -27,7 +27,7 @@ final class RecommendationMetrics {
         }
     }
 
-    synchronized String render(int tracks, int tracksWithHistory, int listeningRows, int listeners, long exclusions) {
+    synchronized String render(int tracks, int tracksWithHistory, int listeningRows, int listeners, long exclusions, int queueDepth) {
         var output = new StringBuilder();
         output.append("# HELP music_recommendation_requests_total Successful recommendations and query validation failures. ")
                 .append("Excludes probes and routing errors.\n")
@@ -51,6 +51,9 @@ final class RecommendationMetrics {
                 .append("# HELP music_http_caller_runs_total HTTP tasks run by the submitting thread when the worker queue is full.\n")
                 .append("# TYPE music_http_caller_runs_total counter\n")
                 .append("music_http_caller_runs_total ").append(callerRuns).append('\n')
+                .append("# HELP music_http_queue_depth HTTP tasks waiting for a worker.\n")
+                .append("# TYPE music_http_queue_depth gauge\n")
+                .append("music_http_queue_depth ").append(queueDepth).append('\n')
                 .append("# TYPE music_catalog_tracks gauge\n")
                 .append("music_catalog_tracks ").append(tracks).append('\n')
                 .append("# HELP music_catalog_tracks_with_history Distinct catalog tracks with listening history in the loaded snapshot.\n")
