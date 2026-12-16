@@ -70,6 +70,8 @@ This example exits 1. The error on stderr gives the temporary file path, line 26
 
 ## Check the HTTP service
 
+After the HTTP checks pass, the script sends SIGTERM to its server and waits up to five seconds for it to exit. If the deadline expires, the script stops the server with SIGKILL and reports failure.
+
 The startup check uses Bash, curl, Python 3, and standard Unix utilities. Copy the full commit SHA from the **main push** in GitHub Actions that produced this ZIP. Paste it at the prompt in the same terminal.
 
 ```sh

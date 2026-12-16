@@ -23,8 +23,10 @@ body=$work/response
 "$1" -jar "$2" serve --port 0 >>"$log" 2>&1 &
 server_pid=$!
 cleanup() {
-    kill -KILL "$server_pid" 2>/dev/null || true
-    wait "$server_pid" 2>/dev/null || true
+    if [[ -n $server_pid ]]; then
+        kill -KILL "$server_pid" 2>/dev/null || true
+        wait "$server_pid" 2>/dev/null || true
+    fi
     rm -rf "$work"
 }
 trap cleanup EXIT
@@ -123,6 +125,25 @@ expected = load_report(sys.argv[2], f"ranking reference {sys.argv[2]}")
 if actual != expected:
     sys.exit(f"HTTP recommendation report differs from {sys.argv[2]}")
 PY
+            fi
+            if ! kill -TERM "$server_pid" 2>/dev/null; then
+                echo "Packaged server exited before the shutdown check" >&2
+                exit 1
+            fi
+            stop_deadline=$((SECONDS + 5))
+            while kill -0 "$server_pid" 2>/dev/null; do
+                if (( SECONDS >= stop_deadline )); then
+                    echo "Packaged server did not exit within 5 seconds of SIGTERM; forcing shutdown" >&2
+                    exit 1
+                fi
+                sleep 0.1
+            done
+            status=0
+            wait "$server_pid" || status=$?
+            server_pid=
+            if (( status != 0 && status != 143 )); then
+                echo "Packaged server exited with status $status after SIGTERM" >&2
+                exit 1
             fi
             exit 0
         elif [[ $status =~ ^[1-5][0-9][0-9]$ ]]; then

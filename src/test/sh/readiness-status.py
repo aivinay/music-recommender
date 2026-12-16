@@ -3,6 +3,7 @@
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,8 @@ class Handler(BaseHTTPRequestHandler):
 
 if sys.argv[1:2] == ["-jar"]:
     Path(os.environ["PID_FILE"]).write_text(str(os.getpid()))
+    if os.environ["STARTUP"] == "ignore-term":
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
     if os.environ["STARTUP"] == "exit":
         sys.exit("fixture startup failed")
     if os.environ["STARTUP"] == "delayed":
@@ -90,6 +93,8 @@ else:
 
         for case in cases:
             check(*case)
+        check("", ready, version, "did not exit within 5 seconds of SIGTERM", startup="ignore-term")
+        check("/version", ready, version, "Expected HTTP 200 from /version, got 302", startup="ignore-term")
         check("", ready, version, "", startup="delayed")
         check("", ready, version, "", startup="recover")
         check("", ready, version, "Timed out waiting for /ready: last HTTP status 503", startup="disconnect")
