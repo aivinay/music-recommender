@@ -36,6 +36,11 @@ with tempfile.TemporaryDirectory() as directory:
             result = subprocess.run([*command[:-1], action, invalid_id, "x", "--tracks", catalog,
                                      "--feedback", feedback], capture_output=True, text=True, timeout=10)
             assert result.returncode == 2 and not result.stdout and "User ID" in result.stderr, result
+        for track in ("", "  ", "--track=", "--track=  "):
+            result = subprocess.run([*command[:-1], action, "maya", track, "--tracks", catalog,
+                                     "--feedback", feedback], capture_output=True, text=True, timeout=10)
+            assert result.returncode == 2 and not result.stdout, result
+            assert result.stderr.strip() == "Error: Track ID must not be blank", result.stderr
     assert not list(Path(directory).iterdir())
 
     title = 'Café 東京 "Live" \\ Encore'

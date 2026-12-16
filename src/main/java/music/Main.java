@@ -96,6 +96,7 @@ public final class Main {
                         } else if (feedbackTrack.startsWith("--")) {
                             throw new IllegalArgumentException(args[0] + " requires a track ID");
                         }
+                        if (feedbackTrack.isBlank()) throw new IllegalArgumentException("Track ID must not be blank");
                     }
                 }
                 case "serve", "validate", "evaluate" -> { }
