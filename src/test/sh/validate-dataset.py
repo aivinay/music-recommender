@@ -92,12 +92,20 @@ with tempfile.TemporaryDirectory() as directory:
         result = validate("--listens", history, "--catalog-coverage")
         assert result.returncode == 0 and result.stdout.splitlines()[-1] == f"Catalog tracks with history: {count}"
 
+    for counts, total in [([], 0), ([1, 1, 1], 3), ([2147483647, 1, 1], 2147483649)]:
+        history.write_text("user_id\ttrack_id\tplays\n" + "".join(
+            f"u{i}\tt01\t{plays}\n" for i, plays in enumerate(counts)))
+        args = ("--listens", history, "--total-plays")
+        assert summary(*args) == {"tracks": 14, "listeningRows": len(counts), "totalPlays": total}
+        assert validate(*args).stdout.splitlines()[-1] == f"Total plays: {total}"
+    assert validate("--events", events, "--total-plays").returncode == 2
+
     for rows, line, diagnostic in [
         ("new\tunknown\t1\n", 2, "Unknown track ID 'unknown'"),
         ("new\tt01\t1\nnew\tt01\t2\n", 3, "Duplicate history for user 'new' and track 't01'"),
     ]:
         history.write_text("user_id\ttrack_id\tplays\n" + rows + "new\tt02\tbad\n")
-        invalid = validate("--listens", history, "--format", "json")
+        invalid = validate("--listens", history, "--total-plays", "--format", "json")
         assert invalid.returncode == 1 and not invalid.stdout
         assert f"{history}:{line}: {diagnostic}" in invalid.stderr, invalid.stderr
 
