@@ -32,6 +32,7 @@ public final class Recommender {
 
     private final List<Recommendation> popularityRanking;
     private final int listeningRows;
+    private final long historyPlays;
 
     int trackCount() {
         return catalog.size();
@@ -47,6 +48,10 @@ public final class Recommender {
 
     int listeningRowCount() {
         return listeningRows;
+    }
+
+    long historyPlays() {
+        return historyPlays;
     }
 
     public Recommender(MusicData data) {
@@ -74,8 +79,9 @@ public final class Recommender {
             profileNorms.put(listener.getKey(), norm);
             vector.replaceAll((id, weight) -> weight / norm);
         }
-        long maxPlays = totalPlays.values().stream().mapToLong(Long::longValue).max().orElse(0);
-        totalPlays.forEach((id, total) -> popularity.put(id, Math.log1p(total) / Math.log1p(maxPlays)));
+        var playStats = totalPlays.values().stream().mapToLong(Long::longValue).summaryStatistics();
+        historyPlays = playStats.getSum();
+        totalPlays.forEach((id, total) -> popularity.put(id, Math.log1p(total) / Math.log1p(playStats.getMax())));
         popularityRanking = catalog.values().stream().map(track -> {
             double score = popularity.getOrDefault(track.id(), ZERO_SCORE);
             return new Recommendation(track, score, popularityReason(score));

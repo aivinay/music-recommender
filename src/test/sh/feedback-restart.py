@@ -1,4 +1,4 @@
-"""Verify that a packaged server activates CLI feedback changes on restart."""
+"""Verify that a packaged server loads feedback and aggregate history changes on restart."""
 from contextlib import contextmanager
 from http.client import HTTPConnection
 import json
@@ -13,10 +13,9 @@ command = [sys.argv[1], "-jar", sys.argv[2]]
 
 
 @contextmanager
-def serve(feedback, port=0):
-    log = feedback.with_name("server.log")
+def serve(log, *options, port=0):
     with log.open("w") as output:
-        server = subprocess.Popen([*command, "serve", "--port", str(port), "--feedback", feedback],
+        server = subprocess.Popen([*command, "serve", "--port", str(port), *options],
                                   stdout=output)
         try:
             deadline = time.monotonic() + 15
@@ -61,10 +60,28 @@ def check_snapshot(port, track, exclusions):
 with tempfile.TemporaryDirectory() as directory:
     feedback = Path(directory) / "feedback.tsv"
     feedback.write_text("user_id\ttrack_id\n")
-    with serve(feedback) as port:
+    log = Path(directory) / "server.log"
+    with serve(log, "--feedback", feedback) as port:
         check_snapshot(port, "t03", 0)
         subprocess.run([*command, "hide", "maya", "t03", "--feedback", feedback], check=True, timeout=10)
         check_snapshot(port, "t03", 0)
-    with serve(feedback, port) as restarted_port:
+    with serve(log, "--feedback", feedback, port=port) as restarted_port:
         assert restarted_port == port
         check_snapshot(restarted_port, "t10", 1)
+
+    history = Path(directory) / "history.tsv"
+    header = "user_id\ttrack_id\tplays\n"
+    history.write_text(header)
+    for expected in (0, 2147483649):
+        preflight = subprocess.check_output(
+            [*command, "validate", "--listens", history, "--total-plays", "--format", "json"], timeout=10)
+        total = json.loads(preflight)["totalPlays"]
+        assert total == expected, preflight
+        with serve(log, "--listens", history, port=port) as active_port:
+            if expected == 0:
+                history.write_text(header + "a\tt01\t2147483647\nb\tt01\t1\na\tt02\t1\n")
+            metrics = get(active_port, "/metrics").decode().splitlines()
+            assert any(line.startswith("# HELP music_history_plays ") for line in metrics), metrics
+            assert "# TYPE music_history_plays gauge" in metrics, metrics
+            assert [line for line in metrics if line.startswith("music_history_plays")] == [
+                f"music_history_plays {total}"], metrics

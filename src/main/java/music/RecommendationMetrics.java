@@ -27,7 +27,7 @@ final class RecommendationMetrics {
         }
     }
 
-    synchronized String render(int tracks, int tracksWithHistory, int listeningRows, int listeners, long exclusions, int queueDepth) {
+    synchronized String render(Recommender model, long exclusions, int queueDepth) {
         var output = new StringBuilder();
         output.append("# HELP music_recommendation_requests_total Successful recommendations and query validation failures. ")
                 .append("Excludes probes and routing errors.\n")
@@ -55,14 +55,17 @@ final class RecommendationMetrics {
                 .append("# TYPE music_http_queue_depth gauge\n")
                 .append("music_http_queue_depth ").append(queueDepth).append('\n')
                 .append("# TYPE music_catalog_tracks gauge\n")
-                .append("music_catalog_tracks ").append(tracks).append('\n')
+                .append("music_catalog_tracks ").append(model.trackCount()).append('\n')
                 .append("# HELP music_catalog_tracks_with_history Distinct catalog tracks with listening history in the loaded snapshot.\n")
                 .append("# TYPE music_catalog_tracks_with_history gauge\n")
-                .append("music_catalog_tracks_with_history ").append(tracksWithHistory).append('\n')
+                .append("music_catalog_tracks_with_history ").append(model.tracksWithHistory()).append('\n')
                 .append("# TYPE music_listening_rows gauge\n")
-                .append("music_listening_rows ").append(listeningRows).append('\n')
+                .append("music_listening_rows ").append(model.listeningRowCount()).append('\n')
                 .append("# TYPE music_history_listeners gauge\n")
-                .append("music_history_listeners ").append(listeners).append('\n')
+                .append("music_history_listeners ").append(model.listenerCount()).append('\n')
+                .append("# HELP music_history_plays Sum of play counts in the loaded aggregate listening history.\n")
+                .append("# TYPE music_history_plays gauge\n")
+                .append("music_history_plays ").append(model.historyPlays()).append('\n')
                 .append("# TYPE music_feedback_exclusions gauge\n")
                 .append("music_feedback_exclusions ").append(exclusions).append('\n').toString();
     }

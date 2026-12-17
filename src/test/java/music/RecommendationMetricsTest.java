@@ -1,11 +1,14 @@
 package music;
 
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class RecommendationMetricsTest {
+    private static final Recommender EMPTY_MODEL = new Recommender(new MusicData(List.of(), List.of()));
+
     public static void main(String[] args) throws Exception {
         testCallerRuns();
         var metrics = new RecommendationMetrics();
@@ -17,7 +20,7 @@ public final class RecommendationMetricsTest {
             metrics.record(400, 0, nanos + 1);
             totalNanos += 2 * nanos + 1;
         }
-        var lines = metrics.render(0, 0, 0, 0, 0, 0).lines().toList();
+        var lines = metrics.render(EMPTY_MODEL, 0, 0).lines().toList();
         String name = "music_recommendation_duration_seconds";
         for (int i = 0; i < bounds.length; i++) {
             String bucket = name + "_bucket{le=\"" + bounds[i] / 1000.0 + "\"} " + (2 * i + 1);
@@ -73,14 +76,14 @@ public final class RecommendationMetricsTest {
 
     private static void assertQueueDepth(RecommendationMetrics metrics, ThreadPoolExecutor pool, int expected) {
         String sample = "music_http_queue_depth " + expected;
-        if (metrics.render(0, 0, 0, 0, 0, pool.getQueue().size()).lines().noneMatch(sample::equals)) {
+        if (metrics.render(EMPTY_MODEL, 0, pool.getQueue().size()).lines().noneMatch(sample::equals)) {
             throw new AssertionError("Expected " + sample);
         }
     }
 
     private static void assertCallerRuns(RecommendationMetrics metrics, int expected) {
         String sample = "music_http_caller_runs_total " + expected;
-        if (metrics.render(0, 0, 0, 0, 0, 0).lines().noneMatch(sample::equals)) {
+        if (metrics.render(EMPTY_MODEL, 0, 0).lines().noneMatch(sample::equals)) {
             throw new AssertionError("Expected " + sample);
         }
     }
