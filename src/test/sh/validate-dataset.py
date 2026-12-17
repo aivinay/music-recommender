@@ -102,6 +102,13 @@ with tempfile.TemporaryDirectory() as directory:
         assert f"{history}:{line}: {diagnostic}" in invalid.stderr, invalid.stderr
 
     feedback = Path(directory) / "feedback.tsv"
+    feedback.write_text("user_id\ttrack_id\nfeedback-only\tt01\n")
+    for rows, count in [("", 0), ("maya\tt01\t1\nmaya\tt02\t1\ntheo\tt01\t2\n", 2)]:
+        history.write_text("user_id\ttrack_id\tplays\n" + rows)
+        args = ("--listens", history, "--history-listeners", "--feedback", feedback)
+        assert summary(*args)["historyListeners"] == count
+        assert validate(*args).stdout.splitlines()[-1] == f"History listeners: {count}"
+    assert validate("--events", events, "--history-listeners").returncode == 2
     for count in (0, 2):
         feedback.write_text("user_id\ttrack_id\n" + "maya\tt01\n" * count)
         args = ("--feedback", feedback, "--feedback-count")

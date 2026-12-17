@@ -38,6 +38,7 @@ public final class Main {
               --feedback FILE   Listener feedback for validate, serve, recommend, hide, and unhide
               --feedback-count  Report validated rows from --feedback FILE
               --feedback-exclusions  Report distinct listener-track pairs from --feedback FILE
+              --history-listeners  Count distinct listeners in aggregate listening history
               --catalog-coverage  Count distinct tracks in listening history or events
               --events FILE     Timestamped plays for chronological evaluation
               --format FORMAT   Output for recommend, evaluate, or validate: text (default) or json
@@ -125,7 +126,7 @@ public final class Main {
                 if (!option.equals("--seed-track") && !seenOptions.add(option)) {
                     throw new IllegalArgumentException("Duplicate option: " + option);
                 }
-                if (option.equals("--feedback-count") || option.equals("--feedback-exclusions")) {
+                if (option.equals("--feedback-count") || option.equals("--feedback-exclusions") || option.equals("--history-listeners")) {
                     if (!validate) throw new IllegalArgumentException(option + " requires validate");
                     continue;
                 }
@@ -196,6 +197,10 @@ public final class Main {
                 }
             }
 
+            boolean countListeners = seenOptions.contains("--history-listeners");
+            if (countListeners && events != null) {
+                throw new IllegalArgumentException("--history-listeners cannot be combined with --events");
+            }
             boolean feedbackCount = seenOptions.contains("--feedback-count");
             boolean feedbackExclusions = seenOptions.contains("--feedback-exclusions");
             if (feedbackExclusions && feedback == null) {
@@ -253,17 +258,21 @@ public final class Main {
             Path history = listens == null ? Path.of("examples", "listens.tsv") : listens;
             if (validate) {
                 var catalog = MusicData.loadCatalog(tracks);
-                var summary = MusicData.forEachHistory(history, catalog, row -> {});
+                Set<String> listeners = countListeners ? new HashSet<>() : Set.of();
+                var summary = MusicData.forEachHistory(history, catalog,
+                        countListeners ? row -> listeners.add(row.userId()) : row -> {});
                 var feedbackSummary = feedback == null ? new MusicData.FeedbackSummary(0, 0)
                         : MusicData.validateFeedback(feedback, catalog, feedbackExclusions);
                 if (jsonReport) {
                     String extra = coverage ? ",\"tracksWithHistory\":" + summary.tracksWithHistory() : "";
+                    if (countListeners) extra += ",\"historyListeners\":" + listeners.size();
                     if (feedbackCount) extra += ",\"feedbackRows\":" + feedbackSummary.rows();
                     if (feedbackExclusions) extra += ",\"feedbackExclusions\":" + feedbackSummary.exclusions();
                     out.printf(Locale.ROOT, "{\"tracks\":%d,\"listeningRows\":%d%s}%n", catalog.size(), summary.rows(), extra);
                 } else {
                     out.printf(Locale.ROOT, "Valid dataset: %d tracks, %d listening rows.%n", catalog.size(), summary.rows());
                     if (coverage) out.println("Catalog tracks with history: " + summary.tracksWithHistory());
+                    if (countListeners) out.println("History listeners: " + listeners.size());
                     if (feedbackCount) out.println("Feedback rows: " + feedbackSummary.rows());
                     if (feedbackExclusions) out.println("Feedback exclusions: " + feedbackSummary.exclusions());
                 }
