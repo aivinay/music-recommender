@@ -34,6 +34,7 @@ public final class Main {
               --seed-track ID   Favorite track for recommend (repeatable, also --seed-track=ID)
               --max-per-artist N  Maximum tracks per artist for recommend (default unlimited)
               --port N          HTTP port for serve (default 8080, 0 for ephemeral)
+              --expect-history-sha256 HEX  Require this listening-history checksum before serving
               --tracks FILE     Track catalog (default examples/tracks.tsv)
               --listens FILE    Listening history (default examples/listens.tsv)
               --feedback FILE   Listener feedback for validate, serve, recommend, hide, and unhide
@@ -51,7 +52,7 @@ public final class Main {
 
     private static final Set<String> VALUE_OPTIONS = Set.of(
             "--tracks", "--listens", "--feedback", "--format", "--events", "--cutoff",
-            "--port", "--seed-track", "--max-per-artist", "--limit");
+            "--expect-history-sha256", "--port", "--seed-track", "--max-per-artist", "--limit");
 
     private Main() {}
 
@@ -108,6 +109,7 @@ public final class Main {
 
             Path tracks = Path.of("examples", "tracks.tsv");
             Path listens = null;
+            String expectedHistorySha256 = null;
             Path events = null;
             Path feedback = null;
             Instant cutoff = null;
@@ -177,6 +179,13 @@ public final class Main {
                         } catch (DateTimeParseException e) {
                             throw new IllegalArgumentException("--cutoff requires an ISO-8601 timestamp with UTC offset");
                         }
+                    }
+                    case "--expect-history-sha256" -> {
+                        if (!args[0].equals("serve")) throw new IllegalArgumentException(option + " requires serve");
+                        if (!value.matches("[0-9a-fA-F]{64}")) {
+                            throw new IllegalArgumentException(option + " requires 64 hexadecimal digits");
+                        }
+                        expectedHistorySha256 = value;
                     }
                     case "--port" -> {
                         if (!args[0].equals("serve")) throw new IllegalArgumentException("--port requires serve");
@@ -290,7 +299,7 @@ public final class Main {
                 }
                 return reportStatus(out, err);
             }
-            MusicData data = MusicData.load(tracks, history);
+            MusicData data = MusicData.load(tracks, history, expectedHistorySha256);
             if (args[0].equals("serve")) {
                 Map<String, Set<String>> hidden = feedback == null ? Map.of()
                         : MusicData.loadHiddenTracksByListener(feedback, data.tracks());

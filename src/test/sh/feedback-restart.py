@@ -1,6 +1,7 @@
 """Verify that a packaged server loads feedback and aggregate history changes on restart."""
 from contextlib import contextmanager
 from http.client import HTTPConnection
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -85,3 +86,14 @@ with tempfile.TemporaryDirectory() as directory:
             assert "# TYPE music_history_plays gauge" in metrics, metrics
             assert [line for line in metrics if line.startswith("music_history_plays")] == [
                 f"music_history_plays {total}"], metrics
+
+    approved = hashlib.sha256(history.read_bytes()).hexdigest()
+    with serve(log, "--listens", history, "--expect-history-sha256", approved.upper()) as active_port:
+        assert b"music_history_plays 2147483649\n" in get(active_port, "/metrics")
+    history.write_bytes(history.read_bytes().replace(b"\n", b"\r\n"))
+    actual = hashlib.sha256(history.read_bytes()).hexdigest()
+    for expected, status, messages in [(approved, 1, [approved, actual]), ("bad", 2, ["64 hexadecimal digits"])]:
+        result = subprocess.run([*command, "serve", "--port", "0", "--listens", history,
+                                 "--expect-history-sha256", expected], capture_output=True, text=True, timeout=10)
+        assert result.returncode == status and not result.stdout, result
+        assert all(message in result.stderr for message in messages), result.stderr

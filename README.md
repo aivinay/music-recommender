@@ -107,6 +107,14 @@ java -jar build/music-recommender.jar validate --tracks examples/tracks.tsv --li
 
 Add `--feedback FILE` if the deployment uses feedback. For automated preflight checks, add `--format json`. The example returns `{"tracks":14,"listeningRows":24}`. The default is `--format text`. A file error goes to stderr and leaves stdout empty.
 
+To pin the listening history for a rollout, record the SHA-256 of the approved TSV (for example, with `sha256sum approved/listens.tsv`). Supply that recorded value when starting the service:
+
+```sh
+java -jar build/music-recommender.jar serve --listens deployed/listens.tsv --expect-history-sha256 "$EXPECTED_HISTORY_SHA256"
+```
+
+The server hashes the exact bytes it loads, including line endings, and exits before binding the port if the checksum differs.
+
 To compare an aggregate history import with the source’s play total, run `java -jar build/music-recommender.jar validate --total-plays --format json`. The `totalPlays` field sums the `plays` column, while `listeningRows` counts listener-track rows. Compare `totalPlays` with the label-free `music_history_plays` gauge at `/metrics` after restarting the server with the same catalog and history files. A header-only history reports zero plays. Use this flag with aggregate history only. Combining it with `--events` produces a usage error.
 
 To count distinct listeners in aggregate listening history before deployment, run `java -jar build/music-recommender.jar validate --history-listeners --format json`. Compare `historyListeners` with the server’s `music_history_listeners` gauge. Each listener with a history row counts once across tracks. Feedback-only listeners are excluded. This option applies to aggregate history and rejects `--events`.

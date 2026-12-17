@@ -2,6 +2,7 @@ package music;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.channels.FileChannel;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
@@ -11,12 +12,16 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFileAttributeView;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -72,22 +77,46 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     }
 
     public static MusicData load(Path catalog, Path history) throws IOException {
+        return load(catalog, history, null);
+    }
+
+    static MusicData load(Path catalog, Path history, String expectedHistorySha256) throws IOException {
         List<Track> tracks = loadCatalog(catalog);
         List<Listening> rows = new ArrayList<>();
-        forEachHistory(history, tracks, rows::add);
+        MessageDigest digest = expectedHistorySha256 == null ? null : sha256();
+        forEachHistory(history, tracks, rows::add, digest);
+        if (digest != null) {
+            String actual = HexFormat.of().formatHex(digest.digest());
+            if (!actual.equalsIgnoreCase(expectedHistorySha256)) {
+                throw new IOException(history + ": expected SHA-256 " + expectedHistorySha256 + ", actual " + actual);
+            }
+        }
         return new MusicData(tracks, rows);
+    }
+
+    private static MessageDigest sha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
     }
 
     record HistorySummary(long rows, int tracksWithHistory) {}
 
     static HistorySummary forEachHistory(Path history, List<Track> catalog, Consumer<Listening> consume) throws IOException {
+        return forEachHistory(history, catalog, consume, null);
+    }
+
+    private static HistorySummary forEachHistory(Path history, List<Track> catalog, Consumer<Listening> consume,
+                                                 MessageDigest digest) throws IOException {
         Set<String> trackIds = catalogIds(catalog);
         Map<String, Set<String>> seen = new HashMap<>();
         long rows = forEachRow(history, "user_id\ttrack_id\tplays", fields -> {
             Listening row = new Listening(fields[0], fields[1], parsePlays(fields[2]));
             validateHistoryRow(row, trackIds, seen);
             consume.accept(row);
-        });
+        }, digest);
         return new HistorySummary(rows, seen.size());
     }
 
@@ -256,9 +285,16 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     }
 
     private static long forEachRow(Path path, String header, RowConsumer<String[]> consume) throws IOException {
+        return forEachRow(path, header, consume, null);
+    }
+
+    private static long forEachRow(Path path, String header, RowConsumer<String[]> consume, MessageDigest digest)
+            throws IOException {
         rejectDirectory(path);
         String[] columns = header.split("\t");
-        try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+        try (var input = Files.newInputStream(path);
+             var reader = new BufferedReader(new InputStreamReader(
+                     digest == null ? input : new DigestInputStream(input, digest), StandardCharsets.UTF_8.newDecoder()))) {
             String firstLine = reader.readLine();
             if (!header.equals(firstLine) && !("\uFEFF" + header).equals(firstLine)) {
                 throw new IOException(path + ":1: Expected tab-separated header " + String.join(", ", columns));
