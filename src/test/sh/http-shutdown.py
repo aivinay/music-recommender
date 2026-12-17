@@ -7,7 +7,23 @@ import subprocess
 import sys
 import tempfile
 import time
+from unittest.mock import patch
 from urllib.parse import urlsplit
+
+
+def wait_for_listener_close(address):
+    deadline = time.monotonic() + 3
+    while (remaining := deadline - time.monotonic()) > 0:
+        try:
+            with socket.create_connection(address, timeout=min(1, remaining)):
+                pass
+        except ConnectionRefusedError:
+            return
+        except ConnectionResetError:
+            # A reset during teardown still needs a follow-up probe for refusal.
+            pass
+        time.sleep(0.01)
+    raise AssertionError("Listener did not refuse connections after SIGTERM")
 
 
 def check_shutdown(tracks, listens, resume):
@@ -32,16 +48,7 @@ def check_shutdown(tracks, listens, resume):
                 server.terminate()
                 if resume:
                     # Observe listener shutdown before letting the active response finish.
-                    deadline = time.monotonic() + 3
-                    while time.monotonic() < deadline:
-                        try:
-                            with socket.create_connection((conn.host, port), timeout=1):
-                                pass
-                        except ConnectionRefusedError:
-                            break
-                        time.sleep(0.01)
-                    else:
-                        raise AssertionError("Server still accepts connections after SIGTERM")
+                    wait_for_listener_close((conn.host, port))
                     assert len(response.read()) == length - 1
                 server.wait(timeout=4)
         finally:
@@ -50,6 +57,11 @@ def check_shutdown(tracks, listens, resume):
         if server.poll() is None:
             server.kill()
             server.wait(timeout=5)
+
+
+with patch.object(socket, "create_connection", side_effect=[ConnectionResetError(), ConnectionRefusedError()]) as probe:
+    wait_for_listener_close(("127.0.0.1", 12345))
+    assert probe.call_count == 2, "A reset alone does not establish listener shutdown"
 
 
 with tempfile.TemporaryDirectory() as directory:
