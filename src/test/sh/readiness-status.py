@@ -30,6 +30,12 @@ class Handler(BaseHTTPRequestHandler):
 
 if sys.argv[1:2] == ["-jar"]:
     Path(os.environ["PID_FILE"]).write_text(str(os.getpid()))
+    if sys.argv[-1] == "--version":
+        time.sleep(60 if os.environ["STARTUP"] == "hung-lookup" else 0.3)
+        print("fixture")
+        sys.exit(0)
+    if os.environ["STARTUP"] == "hung-lookup":
+        sys.exit("unexpected server startup after hung lookup")
     if os.environ["STARTUP"] == "ignore-term":
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
     if os.environ["STARTUP"] == "exit":
@@ -69,9 +75,10 @@ else:
             ("", ready, '{"revision":123}', "expected one string revision field"),
         ]
         def check(path, body, version_body, diagnostic, startup="normal", ranking="", reference=None,
-                  ranking_type="application/json"):
+                  ranking_type="application/json", implicit_revision=False):
             run = subprocess.run(
-                ["bash", "src/test/sh/packaged-readiness.sh", str(Path(__file__).resolve()), "fixture.jar", "fixture",
+                ["bash", "src/test/sh/packaged-readiness.sh", str(Path(__file__).resolve()), "fixture.jar",
+                 *([] if implicit_revision else ["fixture"]),
                  *([str(reference)] if reference is not None else [])],
                 env={**os.environ, "REDIRECT_PATH": path, "READY_BODY": body, "VERSION_BODY": version_body,
                      "PID_FILE": str(pid_file), "STARTUP": startup, "RANKING_BODY": ranking,
@@ -91,6 +98,8 @@ else:
             assert not list(Path(directory).iterdir()), "Readiness check left temporary files"
             return run
 
+        check("", ready, version, "", implicit_revision=True)
+        check("", ready, version, "Timed out waiting for CLI revision", startup="hung-lookup", implicit_revision=True)
         for case in cases:
             check(*case)
         check("", ready, version, "did not exit within 5 seconds of SIGTERM", startup="ignore-term")

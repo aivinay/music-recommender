@@ -12,30 +12,51 @@ if (( $# >= 3 )); then
         echo "Expected revision must not be empty" >&2
         exit 2
     fi
-else
-    expected_revision=$("$1" -jar "$2" --version)
 fi
 work=$(mktemp -d)
 log=$work/server.log
 body=$work/response
-# Create the log before the polling loop can race the child's redirection.
-: >"$log"
-"$1" -jar "$2" serve --port 0 >>"$log" 2>&1 &
-server_pid=$!
+child_pid=
 cleanup() {
-    if [[ -n $server_pid ]]; then
-        kill -KILL "$server_pid" 2>/dev/null || true
-        wait "$server_pid" 2>/dev/null || true
+    if [[ -n $child_pid ]]; then
+        kill -KILL "$child_pid" 2>/dev/null || true
+        wait "$child_pid" 2>/dev/null || true
     fi
     rm -rf "$work"
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 
+if (( $# == 2 )); then
+    "$1" -jar "$2" --version >"$work/revision" &
+    child_pid=$!
+    lookup_deadline=$((SECONDS + 5))
+    while kill -0 "$child_pid" 2>/dev/null; do
+        if (( SECONDS >= lookup_deadline )); then
+            echo "Timed out waiting for CLI revision (--version) after 5 seconds" >&2
+            exit 1
+        fi
+        sleep 0.1
+    done
+    lookup_status=0
+    wait "$child_pid" || lookup_status=$?
+    child_pid=
+    if (( lookup_status != 0 )); then
+        echo "CLI revision lookup failed with status $lookup_status" >&2
+        exit "$lookup_status"
+    fi
+    expected_revision=$(<"$work/revision")
+fi
+
+# Create the log before the polling loop can race the child's redirection.
+: >"$log"
+"$1" -jar "$2" serve --port 0 >>"$log" 2>&1 &
+child_pid=$!
+
 last_status=
 deadline=$((SECONDS + 15))
 while (( SECONDS < deadline )); do
-    if ! kill -0 "$server_pid" 2>/dev/null; then
+    if ! kill -0 "$child_pid" 2>/dev/null; then
         cat "$log" >&2
         echo "Packaged server exited before readiness" >&2
         exit 1
@@ -126,12 +147,12 @@ if actual != expected:
     sys.exit(f"HTTP recommendation report differs from {sys.argv[2]}")
 PY
             fi
-            if ! kill -TERM "$server_pid" 2>/dev/null; then
+            if ! kill -TERM "$child_pid" 2>/dev/null; then
                 echo "Packaged server exited before the shutdown check" >&2
                 exit 1
             fi
             stop_deadline=$((SECONDS + 5))
-            while kill -0 "$server_pid" 2>/dev/null; do
+            while kill -0 "$child_pid" 2>/dev/null; do
                 if (( SECONDS >= stop_deadline )); then
                     echo "Packaged server did not exit within 5 seconds of SIGTERM; forcing shutdown" >&2
                     exit 1
@@ -139,8 +160,8 @@ PY
                 sleep 0.1
             done
             status=0
-            wait "$server_pid" || status=$?
-            server_pid=
+            wait "$child_pid" || status=$?
+            child_pid=
             if (( status != 0 && status != 143 )); then
                 echo "Packaged server exited with status $status after SIGTERM" >&2
                 exit 1
