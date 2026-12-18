@@ -66,6 +66,10 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     }
 
     static List<Track> loadCatalog(Path catalog) throws IOException {
+        return loadCatalog(catalog, null);
+    }
+
+    private static List<Track> loadCatalog(Path catalog, String expectedSha256) throws IOException {
         Set<String> ids = new HashSet<>();
         return readTable(catalog, "id\ttitle\tartist\tgenre", fields -> {
             Track track = new Track(fields[0], fields[1], fields[2], fields[3]);
@@ -73,24 +77,18 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
                 throw new IllegalArgumentException("Duplicate track ID '" + track.id() + "'");
             }
             return track;
-        });
+        }, expectedSha256);
     }
 
     public static MusicData load(Path catalog, Path history) throws IOException {
-        return load(catalog, history, null);
+        return load(catalog, history, null, null);
     }
 
-    static MusicData load(Path catalog, Path history, String expectedHistorySha256) throws IOException {
-        List<Track> tracks = loadCatalog(catalog);
+    static MusicData load(Path catalog, Path history, String expectedTracksSha256, String expectedHistorySha256)
+            throws IOException {
+        List<Track> tracks = loadCatalog(catalog, expectedTracksSha256);
         List<Listening> rows = new ArrayList<>();
-        MessageDigest digest = expectedHistorySha256 == null ? null : sha256();
-        forEachHistory(history, tracks, rows::add, digest);
-        if (digest != null) {
-            String actual = HexFormat.of().formatHex(digest.digest());
-            if (!actual.equalsIgnoreCase(expectedHistorySha256)) {
-                throw new IOException(history + ": expected SHA-256 " + expectedHistorySha256 + ", actual " + actual);
-            }
-        }
+        forEachHistory(history, tracks, rows::add, expectedHistorySha256);
         return new MusicData(tracks, rows);
     }
 
@@ -109,14 +107,14 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     }
 
     private static HistorySummary forEachHistory(Path history, List<Track> catalog, Consumer<Listening> consume,
-                                                 MessageDigest digest) throws IOException {
+                                                 String expectedSha256) throws IOException {
         Set<String> trackIds = catalogIds(catalog);
         Map<String, Set<String>> seen = new HashMap<>();
         long rows = forEachRow(history, "user_id\ttrack_id\tplays", fields -> {
             Listening row = new Listening(fields[0], fields[1], parsePlays(fields[2]));
             validateHistoryRow(row, trackIds, seen);
             consume.accept(row);
-        }, digest);
+        }, expectedSha256);
         return new HistorySummary(rows, seen.size());
     }
 
@@ -271,10 +269,10 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         }
     }
 
-    private static <T> List<T> readTable(Path path, String header, Function<String[], T> parseRow)
+    private static <T> List<T> readTable(Path path, String header, Function<String[], T> parseRow, String expectedSha256)
             throws IOException {
         List<T> rows = new ArrayList<>();
-        forEachRow(path, header, fields -> rows.add(parseRow.apply(fields)));
+        forEachRow(path, header, fields -> rows.add(parseRow.apply(fields)), expectedSha256);
         return rows;
     }
 
@@ -288,9 +286,10 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         return forEachRow(path, header, consume, null);
     }
 
-    private static long forEachRow(Path path, String header, RowConsumer<String[]> consume, MessageDigest digest)
+    private static long forEachRow(Path path, String header, RowConsumer<String[]> consume, String expectedSha256)
             throws IOException {
         rejectDirectory(path);
+        MessageDigest digest = expectedSha256 == null ? null : sha256();
         String[] columns = header.split("\t");
         try (var input = Files.newInputStream(path);
              var reader = new BufferedReader(new InputStreamReader(
@@ -317,6 +316,12 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
                     consume.accept(fields);
                 } catch (IllegalArgumentException error) {
                     throw new IOException(path + ":" + lineNumber + ": " + error.getMessage(), error);
+                }
+            }
+            if (digest != null) {
+                String actual = HexFormat.of().formatHex(digest.digest());
+                if (!actual.equalsIgnoreCase(expectedSha256)) {
+                    throw new IOException(path + ": expected SHA-256 " + expectedSha256 + ", actual " + actual);
                 }
             }
             return lineNumber - 1;

@@ -97,3 +97,27 @@ with tempfile.TemporaryDirectory() as directory:
                                  "--expect-history-sha256", expected], capture_output=True, text=True, timeout=10)
         assert result.returncode == status and not result.stdout, result
         assert all(message in result.stderr for message in messages), result.stderr
+
+    catalog = Path(directory) / "tracks.tsv"
+    catalog.write_bytes(Path("examples/tracks.tsv").read_bytes())
+    catalog_digest = hashlib.sha256(catalog.read_bytes()).hexdigest()
+    catalog_options = ["--tracks", catalog, "--expect-tracks-sha256", catalog_digest.upper()]
+    history_options = ["--listens", history, "--expect-history-sha256", actual]
+    for options in (catalog_options, catalog_options + history_options):
+        with serve(log, *options) as active_port:
+            assert json.loads(get(active_port, "/ready"))["status"] == "ready"
+
+    for path in (catalog, history):
+        original = path.read_bytes()
+        path.write_bytes(b"\xef\xbb\xbf" + original)
+        changed = hashlib.sha256(path.read_bytes()).hexdigest()
+        failed = subprocess.run([*command, "serve", "--port", "0", *catalog_options, *history_options],
+                                capture_output=True, text=True, timeout=10)
+        assert failed.returncode == 1 and not failed.stdout, failed
+        expected = catalog_digest.upper() if path == catalog else actual
+        assert all(value in failed.stderr for value in (str(path), expected, changed)), failed.stderr
+        path.write_bytes(original)
+
+    malformed = subprocess.run([*command, "serve", "--port", "0", "--expect-tracks-sha256", "bad"],
+                               capture_output=True, text=True, timeout=10)
+    assert malformed.returncode == 2 and not malformed.stdout and "64 hexadecimal digits" in malformed.stderr

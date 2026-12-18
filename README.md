@@ -107,10 +107,12 @@ java -jar build/music-recommender.jar validate --tracks examples/tracks.tsv --li
 
 Add `--feedback FILE` if the deployment uses feedback. For automated preflight checks, add `--format json`. The example returns `{"tracks":14,"listeningRows":24}`. The default is `--format text`. A file error goes to stderr and leaves stdout empty.
 
-To pin the listening history for a rollout, record the SHA-256 of the approved TSV (for example, with `sha256sum approved/listens.tsv`). Supply that recorded value when starting the service:
+To pin the catalog and listening history for a rollout, record the SHA-256 of each approved TSV (for example, with `sha256sum approved/tracks.tsv approved/listens.tsv`). Set the two variables below to the corresponding recorded values. Either checksum option can also be used independently.
 
 ```sh
-java -jar build/music-recommender.jar serve --listens deployed/listens.tsv --expect-history-sha256 "$EXPECTED_HISTORY_SHA256"
+java -jar build/music-recommender.jar serve \
+    --tracks deployed/tracks.tsv --expect-tracks-sha256 "$EXPECTED_TRACKS_SHA256" \
+    --listens deployed/listens.tsv --expect-history-sha256 "$EXPECTED_HISTORY_SHA256"
 ```
 
 The server hashes the exact bytes it loads, including line endings, and exits before binding the port if the checksum differs.
