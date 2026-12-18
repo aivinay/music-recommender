@@ -160,11 +160,12 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         return hidden;
     }
 
-    static Map<String, Set<String>> loadHiddenTracksByListener(Path feedback, List<Track> catalog) throws IOException {
+    static Map<String, Set<String>> loadHiddenTracksByListener(Path feedback, List<Track> catalog,
+                                                              String expectedSha256) throws IOException {
         Map<String, Set<String>> hidden = new HashMap<>();
         forEachFeedback(feedback, catalog, row -> {
             hidden.computeIfAbsent(row.userId(), id -> new HashSet<>()).add(row.trackId());
-        });
+        }, expectedSha256);
         hidden.replaceAll((id, tracks) -> Set.copyOf(tracks));
         return Map.copyOf(hidden);
     }
@@ -182,6 +183,11 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
 
     private static long forEachFeedback(Path feedback, List<Track> catalog, RowConsumer<UserTrack> consume)
             throws IOException {
+        return forEachFeedback(feedback, catalog, consume, null);
+    }
+
+    private static long forEachFeedback(Path feedback, List<Track> catalog, RowConsumer<UserTrack> consume,
+                                        String expectedSha256) throws IOException {
         Set<String> trackIds = new HashSet<>();
         for (Track track : catalog) {
             trackIds.add(track.id());
@@ -191,7 +197,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
                 throw new IllegalArgumentException("Unknown track ID '" + fields[1] + "'");
             }
             consume.accept(new UserTrack(fields[0], fields[1]));
-        });
+        }, expectedSha256);
     }
 
     static String parseListenerId(String value) {

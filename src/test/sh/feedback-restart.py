@@ -85,6 +85,29 @@ with tempfile.TemporaryDirectory() as directory:
         assert restarted_port == port
         check_snapshot(restarted_port, "t10", 1)
 
+    pins = []
+    for name, dataset in (("tracks", "tracks"), ("history", "listens")):
+        contents = Path(f"examples/{dataset}.tsv").read_bytes()
+        pins += [f"--expect-{name}-sha256", hashlib.sha256(contents).hexdigest()]
+    approved_feedback = hashlib.sha256(feedback.read_bytes()).hexdigest()
+    with serve(log, *pins, "--feedback", feedback, "--expect-feedback-sha256", approved_feedback) as port:
+        check_snapshot(port, "t10", 1)
+
+    feedback.write_bytes(b"user_id\ttrack_id\n")
+    empty_digest = hashlib.sha256(feedback.read_bytes()).hexdigest()
+    with serve(log, "--expect-feedback-sha256", empty_digest.upper(), "--feedback", feedback) as port:
+        check_snapshot(port, "t03", 0)
+    for options, status, messages in [
+        (["--feedback", feedback, "--expect-feedback-sha256", approved_feedback],
+         1, [str(feedback), approved_feedback, empty_digest]),
+        (["--expect-feedback-sha256", empty_digest], 2, ["requires --feedback"]),
+        (["--feedback", feedback, "--expect-feedback-sha256", "bad"], 2, ["64 hexadecimal digits"]),
+    ]:
+        result = subprocess.run([*command, "serve", "--port", "0", *options],
+                                capture_output=True, text=True, timeout=10)
+        assert result.returncode == status and not result.stdout, result
+        assert all(message in result.stderr for message in messages), result.stderr
+
     history = Path(directory) / "history.tsv"
     header = "user_id\ttrack_id\tplays\n"
     history.write_text(header)

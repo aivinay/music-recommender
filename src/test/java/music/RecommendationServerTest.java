@@ -185,7 +185,7 @@ public final class RecommendationServerTest {
         try {
             for (var rows : List.of("", "maya\tt03\nmaya\tt03\nother\tt03\n")) {
                 Files.writeString(file, "user_id\ttrack_id\n" + rows);
-                var feedback = MusicData.loadHiddenTracksByListener(file, data.tracks());
+                var feedback = MusicData.loadHiddenTracksByListener(file, data.tracks(), null);
                 try (var server = RecommendationServer.start(model, 0, 5, feedback)) {
                     var uri = URI.create("http://127.0.0.1:" + server.port() + "/metrics");
                     var response = send(client, HttpRequest.newBuilder(uri).build()).get();
