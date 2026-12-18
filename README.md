@@ -119,6 +119,17 @@ The server hashes the exact bytes it loads, including line endings, and exits be
 
 For deployments with listener exclusions, record the digest of the approved feedback file with `sha256sum approved/feedback.tsv`. Add `--feedback deployed/feedback.tsv --expect-feedback-sha256 "$EXPECTED_FEEDBACK_SHA256"` to the server command. You can also pin feedback independently. After intentional edits, approve the revised TSV and update the expected digest before restarting the service.
 
+To check the same approved files offline before rollout, run:
+
+```sh
+java -jar build/music-recommender.jar validate --format json \
+    --tracks deployed/tracks.tsv --expect-tracks-sha256 "$EXPECTED_TRACKS_SHA256" \
+    --listens deployed/listens.tsv --expect-history-sha256 "$EXPECTED_HISTORY_SHA256" \
+    --feedback deployed/feedback.tsv --expect-feedback-sha256 "$EXPECTED_FEEDBACK_SHA256"
+```
+
+Supply any subset of the three checksum options. A mismatch exits 1, identifies the file and both digests on stderr, and leaves stdout empty. For chronological preflight with `--events`, only the catalog checksum applies. The event validator rejects history and feedback pins.
+
 To compare an aggregate history import with the source’s play total, run `java -jar build/music-recommender.jar validate --total-plays --format json`. The `totalPlays` field sums the `plays` column, while `listeningRows` counts listener-track rows. Compare `totalPlays` with the label-free `music_history_plays` gauge at `/metrics` after restarting the server with the same catalog and history files. A header-only history reports zero plays. Use this flag with aggregate history only. Combining it with `--events` produces a usage error.
 
 To count distinct listeners in aggregate listening history before deployment, run `java -jar build/music-recommender.jar validate --history-listeners --format json`. Compare `historyListeners` with the server’s `music_history_listeners` gauge. Each listener with a history row counts once across tracks. Feedback-only listeners are excluded. This option applies to aggregate history and rejects `--events`.

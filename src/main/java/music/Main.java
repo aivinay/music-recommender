@@ -35,9 +35,9 @@ public final class Main {
               --seed-track ID   Favorite track for recommend (repeatable, also --seed-track=ID)
               --max-per-artist N  Maximum tracks per artist for recommend (default unlimited)
               --port N          HTTP port for serve (default 8080, 0 for ephemeral)
-              --expect-tracks-sha256 HEX  Require this track-catalog checksum before serving
-              --expect-feedback-sha256 HEX  Require this checksum for --feedback before serving
-              --expect-history-sha256 HEX  Require this listening-history checksum before serving
+              --expect-tracks-sha256 HEX  Require this track-catalog checksum for validate or serve
+              --expect-feedback-sha256 HEX  Require this checksum for --feedback in validate or serve
+              --expect-history-sha256 HEX  Require this listening-history checksum for validate or serve
               --tracks FILE     Track catalog (default examples/tracks.tsv)
               --listens FILE    Listening history (default examples/listens.tsv)
               --feedback FILE   Listener feedback for validate, serve, recommend, hide, and unhide
@@ -156,7 +156,8 @@ public final class Main {
                 if (feedbackTrack != null && !option.equals("--tracks") && !option.equals("--feedback")) {
                     throw new IllegalArgumentException("Unsupported " + args[0] + " option: " + option);
                 }
-                if (validate && !Set.of("--tracks", "--listens", "--feedback", "--events", "--format").contains(option)) {
+                if (validate && !Set.of("--tracks", "--listens", "--feedback", "--events", "--format",
+                        "--expect-tracks-sha256", "--expect-history-sha256", "--expect-feedback-sha256").contains(option)) {
                     throw new IllegalArgumentException("Unsupported validate option: " + option);
                 }
                 switch (option) {
@@ -185,7 +186,7 @@ public final class Main {
                         }
                     }
                     case "--expect-history-sha256", "--expect-tracks-sha256", "--expect-feedback-sha256" -> {
-                        if (!args[0].equals("serve")) throw new IllegalArgumentException(option + " requires serve");
+                        if (!validate && !args[0].equals("serve")) throw new IllegalArgumentException(option + " requires validate or serve");
                         if (!value.matches("[0-9a-fA-F]{64}")) {
                             throw new IllegalArgumentException(option + " requires 64 hexadecimal digits");
                         }
@@ -213,6 +214,8 @@ public final class Main {
                 }
             }
 
+            String expectedTracks = expectedDigests.get("--expect-tracks-sha256");
+            String expectedHistory = expectedDigests.get("--expect-history-sha256");
             String expectedFeedback = expectedDigests.get("--expect-feedback-sha256");
             if (expectedFeedback != null && feedback == null) {
                 throw new IllegalArgumentException("--expect-feedback-sha256 requires --feedback FILE");
@@ -248,13 +251,16 @@ public final class Main {
             }
             if (events != null || cutoff != null) {
                 if (validate) {
+                    if (expectedHistory != null) {
+                        throw new IllegalArgumentException("--expect-history-sha256 cannot be combined with --events");
+                    }
                     if (listens != null || feedback != null) {
                         throw new IllegalArgumentException("validate --events cannot be combined with --listens or --feedback");
                     }
                 } else if (!args[0].equals("evaluate") || events == null || cutoff == null || listens != null) {
                     throw new IllegalArgumentException("Use --events and --cutoff together with evaluate, without --listens");
                 }
-                var catalog = MusicData.loadCatalog(tracks);
+                var catalog = MusicData.loadCatalog(tracks, expectedTracks);
                 if (validate) {
                     var summary = new EventSummary(coverage);
                     MusicData.forEachEvent(events, catalog, summary::add);
@@ -281,15 +287,15 @@ public final class Main {
 
             Path history = listens == null ? Path.of("examples", "listens.tsv") : listens;
             if (validate) {
-                var catalog = MusicData.loadCatalog(tracks);
+                var catalog = MusicData.loadCatalog(tracks, expectedTracks);
                 Set<String> listeners = countListeners ? new HashSet<>() : Set.of();
                 var plays = new LongSummaryStatistics();
                 var summary = MusicData.forEachHistory(history, catalog, row -> {
                     if (countListeners) listeners.add(row.userId());
                     if (reportTotal) plays.accept(row.plays());
-                });
+                }, expectedHistory);
                 var feedbackSummary = feedback == null ? new MusicData.FeedbackSummary(0, 0)
-                        : MusicData.validateFeedback(feedback, catalog, feedbackExclusions);
+                        : MusicData.validateFeedback(feedback, catalog, feedbackExclusions, expectedFeedback);
                 if (jsonReport) {
                     String extra = coverage ? ",\"tracksWithHistory\":" + summary.tracksWithHistory() : "";
                     if (reportTotal) extra += ",\"totalPlays\":" + plays.getSum();
@@ -307,8 +313,7 @@ public final class Main {
                 }
                 return reportStatus(out, err);
             }
-            MusicData data = MusicData.load(tracks, history, expectedDigests.get("--expect-tracks-sha256"),
-                    expectedDigests.get("--expect-history-sha256"));
+            MusicData data = MusicData.load(tracks, history, expectedTracks, expectedHistory);
             if (args[0].equals("serve")) {
                 Map<String, Set<String>> hidden = feedback == null ? Map.of()
                         : MusicData.loadHiddenTracksByListener(feedback, data.tracks(), expectedFeedback);

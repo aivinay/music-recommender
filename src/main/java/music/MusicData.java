@@ -69,7 +69,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         return loadCatalog(catalog, null);
     }
 
-    private static List<Track> loadCatalog(Path catalog, String expectedSha256) throws IOException {
+    static List<Track> loadCatalog(Path catalog, String expectedSha256) throws IOException {
         Set<String> ids = new HashSet<>();
         return readTable(catalog, "id\ttitle\tartist\tgenre", fields -> {
             Track track = new Track(fields[0], fields[1], fields[2], fields[3]);
@@ -102,12 +102,8 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
 
     record HistorySummary(long rows, int tracksWithHistory) {}
 
-    static HistorySummary forEachHistory(Path history, List<Track> catalog, Consumer<Listening> consume) throws IOException {
-        return forEachHistory(history, catalog, consume, null);
-    }
-
-    private static HistorySummary forEachHistory(Path history, List<Track> catalog, Consumer<Listening> consume,
-                                                 String expectedSha256) throws IOException {
+    static HistorySummary forEachHistory(Path history, List<Track> catalog, Consumer<Listening> consume,
+                                         String expectedSha256) throws IOException {
         Set<String> trackIds = catalogIds(catalog);
         Map<String, Set<String>> seen = new HashMap<>();
         long rows = forEachRow(history, "user_id\ttrack_id\tplays", fields -> {
@@ -172,12 +168,13 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
 
     record FeedbackSummary(long rows, int exclusions) {}
 
-    static FeedbackSummary validateFeedback(Path feedback, List<Track> catalog, boolean countExclusions) throws IOException {
+    static FeedbackSummary validateFeedback(Path feedback, List<Track> catalog, boolean countExclusions,
+                                            String expectedSha256) throws IOException {
         if (!countExclusions) {
-            return new FeedbackSummary(forEachFeedback(feedback, catalog, row -> {}), 0);
+            return new FeedbackSummary(forEachFeedback(feedback, catalog, row -> {}, expectedSha256), 0);
         }
         Set<UserTrack> pairs = new HashSet<>();
-        long rows = forEachFeedback(feedback, catalog, pairs::add);
+        long rows = forEachFeedback(feedback, catalog, pairs::add, expectedSha256);
         return new FeedbackSummary(rows, pairs.size());
     }
 

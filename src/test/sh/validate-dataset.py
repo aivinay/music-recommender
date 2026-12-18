@@ -1,5 +1,6 @@
 """Run dataset preflight through the packaged CLI."""
 from pathlib import Path
+import hashlib
 import json
 import subprocess
 import sys
@@ -183,3 +184,31 @@ with tempfile.TemporaryDirectory() as directory:
 
 for args in [("--port", "0"), ("--limit", "1"), ("--tracks", "one", "--tracks", "two")]:
     assert validate(*args).returncode == 2
+
+with tempfile.TemporaryDirectory() as directory:
+    feedback = Path(directory) / "feedback.tsv"
+    feedback.write_bytes(b"user_id\ttrack_id\r\nmaya\tt03\r\n")
+    inputs = {"tracks": Path("examples/tracks.tsv"), "history": Path("examples/listens.tsv"), "feedback": feedback}
+    args = ["--feedback", feedback, "--feedback-exclusions", "--format", "json"]
+    baseline = validate(*args)
+    assert baseline.returncode == 0
+    pins = []
+    for name, path in inputs.items():
+        option = f"--expect-{name}-sha256"
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        pins.extend([option, digest])
+        match = validate(*args, option, digest.upper())
+        assert match.returncode == 0 and match.stdout == baseline.stdout, match
+        mismatch = validate(*args, option, "0" * 64)
+        assert mismatch.returncode == 1 and not mismatch.stdout, mismatch
+        assert all(value in mismatch.stderr for value in (str(path), digest, "0" * 64)), mismatch.stderr
+    combined = validate(*args, *pins)
+    assert combined.returncode == 0 and combined.stdout == baseline.stdout, combined
+    event_args = ["--events", "examples/chronological-plays.tsv"]
+    pinned_events = validate(*event_args, *pins[:2])
+    assert pinned_events.returncode == 0 and pinned_events.stdout == events_demo.stdout
+    for invalid_args in ([*event_args, "--expect-history-sha256", "0" * 64],
+                         [*event_args, "--feedback", feedback, "--expect-feedback-sha256", "0" * 64],
+                         ["--expect-feedback-sha256", "0" * 64], ["--expect-tracks-sha256", "bad"]):
+        invalid = validate(*invalid_args)
+        assert invalid.returncode == 2 and not invalid.stdout, invalid
