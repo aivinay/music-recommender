@@ -70,7 +70,7 @@ public final class EvaluatorTest {
             }
         }
         try {
-            Evaluator.evaluateDiscoveryFile(tracks, Path.of("missing-events.tsv"), null, 1);
+            Evaluator.evaluateDiscoveryFile(tracks, Path.of("missing-events.tsv"), null, 1, null);
             throw new AssertionError("Accepted a missing cutoff for file evaluation");
         } catch (IllegalArgumentException expected) {
             if (!"cutoff is required".equals(expected.getMessage())) throw new AssertionError(expected);
@@ -86,7 +86,7 @@ public final class EvaluatorTest {
             Files.writeString(file, "user_id\ttrack_id\tplayed_at\n");
             for (boolean fromFile : List.of(false, true)) {
                 try {
-                    if (fromFile) Evaluator.evaluateDiscoveryFile(duplicate, file, Instant.EPOCH, 1);
+                    if (fromFile) Evaluator.evaluateDiscoveryFile(duplicate, file, Instant.EPOCH, 1, null);
                     else Evaluator.evaluateDiscovery(duplicate, List.of(), Instant.EPOCH, 1);
                     throw new AssertionError("Accepted duplicate catalog IDs with no targets");
                 } catch (IllegalArgumentException expected) {

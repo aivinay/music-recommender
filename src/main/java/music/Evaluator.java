@@ -43,11 +43,12 @@ public final class Evaluator {
         return scoreDiscovery(tracks, builder.finish(), limit);
     }
 
-    static DiscoveryReport evaluateDiscoveryFile(List<Track> tracks, Path events, Instant cutoff, int limit)
+    static DiscoveryReport evaluateDiscoveryFile(List<Track> tracks, Path events, Instant cutoff, int limit,
+                                                  String expectedEventsSha256)
             throws IOException {
         requirePositiveLimit(limit);
         var builder = new DiscoverySplit.Builder(cutoff);
-        MusicData.forEachEvent(events, tracks, builder::add);
+        MusicData.forEachEvent(events, tracks, builder::add, expectedEventsSha256);
         return scoreDiscovery(tracks, builder.finish(), limit);
     }
 

@@ -35,7 +35,7 @@ public final class Main {
               --seed-track ID   Favorite track for recommend (repeatable, also --seed-track=ID)
               --max-per-artist N  Maximum tracks per artist for recommend (default unlimited)
               --port N          HTTP port for serve (default 8080, 0 for ephemeral)
-              --expect-events-sha256 HEX  Require this event-file checksum for validate --events
+              --expect-events-sha256 HEX  Verify the event file for validate or evaluate
               --expect-tracks-sha256 HEX  Require this track-catalog checksum for validate or serve
               --expect-feedback-sha256 HEX  Require this checksum for --feedback in validate or serve
               --expect-history-sha256 HEX  Require this listening-history checksum for validate or serve
@@ -187,7 +187,9 @@ public final class Main {
                         }
                     }
                     case "--expect-events-sha256" -> {
-                        if (!validate) throw new IllegalArgumentException(option + " requires validate --events");
+                        if (!validate && !args[0].equals("evaluate")) {
+                            throw new IllegalArgumentException(option + " requires validate or evaluate with --events");
+                        }
                         expectedDigests.put(option, parseSha256(option, value));
                     }
                     case "--expect-history-sha256", "--expect-tracks-sha256", "--expect-feedback-sha256" -> {
@@ -273,7 +275,7 @@ public final class Main {
                     summary.print(out, catalog.size(), jsonReport);
                     return reportStatus(out, err);
                 }
-                var report = Evaluator.evaluateDiscoveryFile(catalog, events, cutoff, limit);
+                var report = Evaluator.evaluateDiscoveryFile(catalog, events, cutoff, limit, expectedEvents);
                 if (jsonReport) {
                     String fields = ",\"cutoff\":\"" + cutoff + "\",\"missingTraining\":" + report.missingTraining()
                             + ",\"missingDiscovery\":" + report.missingDiscovery();

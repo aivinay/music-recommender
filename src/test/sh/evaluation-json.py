@@ -1,4 +1,5 @@
 """Check the packaged evaluation CLI against the shipped examples."""
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -90,3 +91,25 @@ with tempfile.TemporaryDirectory() as directory:
                   "--cutoff", "2026-01-02T00:00:00Z"]
     repeated = json.loads(subprocess.check_output(small_heap))
     assert (repeated["eligibleListeners"], repeated["missingTraining"], repeated["missingDiscovery"]) == (0, 0, 1)
+
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory) / "events.tsv"
+    original = Path("examples/chronological-plays.tsv").read_bytes()
+    path.write_bytes(original)
+    digest = hashlib.sha256(original).hexdigest()
+    args = ["--events", str(path), "--cutoff", "2026-01-01T00:00:00Z", "--limit", "3"]
+    pin = ["--expect-events-sha256", digest]
+    for fmt in ("text", "json"):
+        cli = evaluate + args + ["--format", fmt]
+        assert subprocess.check_output(cli + pin, timeout=10) == subprocess.check_output(cli, timeout=10)
+    changed = original.replace(b"maya\tt03", b"maya\tt01")
+    path.write_bytes(changed)
+    actual = hashlib.sha256(changed).hexdigest()
+    mismatch = subprocess.run(command + args + pin, capture_output=True, text=True, timeout=10)
+    assert mismatch.returncode == 1 and not mismatch.stdout, mismatch
+    assert all(value in mismatch.stderr for value in (str(path), digest, actual)), mismatch.stderr
+    approved = json.loads(subprocess.check_output(command + args + ["--expect-events-sha256", actual], timeout=10))
+    assert approved["personalized"]["mrr"] == 0.5, approved
+    for invalid in (pin, ["--events", str(path), *pin], args + ["--expect-events-sha256", "bad"]):
+        result = subprocess.run(evaluate + invalid, capture_output=True, timeout=10)
+        assert result.returncode == 2 and not result.stdout, result
