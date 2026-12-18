@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from http.client import HTTPConnection
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -49,6 +50,20 @@ def get(port, path):
         return response.read()
     finally:
         conn.close()
+
+
+@contextmanager
+def write_fifo_once(path, contents):
+    os.mkfifo(path)
+    # Open in the child so a server that never reads the pipe cannot block the test runner.
+    writer = subprocess.Popen(["sh", "-c", 'printf %s "$2" > "$1"', "writer", path, contents])
+    try:
+        yield hashlib.sha256(contents).hexdigest()
+        assert writer.wait(timeout=5) == 0, f"Failed to write {path}"
+    finally:
+        if writer.poll() is None:
+            writer.kill()
+            writer.wait(timeout=5)
 
 
 def check_snapshot(port, track, exclusions):
@@ -121,3 +136,15 @@ with tempfile.TemporaryDirectory() as directory:
     malformed = subprocess.run([*command, "serve", "--port", "0", "--expect-tracks-sha256", "bad"],
                                capture_output=True, text=True, timeout=10)
     assert malformed.returncode == 2 and not malformed.stdout and "64 hexadecimal digits" in malformed.stderr
+
+    tracks_pipe = Path(directory) / "tracks.pipe"
+    listens_pipe = Path(directory) / "listens.pipe"
+    tracks_bytes = b"id\ttitle\tartist\tgenre\r\nt1\tStreamed title\tArtist\tGenre\r\n"
+    listens_bytes = b"user_id\ttrack_id\tplays\nu\tt1\t7\n"
+    with write_fifo_once(tracks_pipe, tracks_bytes) as tracks_pin, \
+            write_fifo_once(listens_pipe, listens_bytes) as listens_pin:
+        with serve(log, "--tracks", tracks_pipe, "--expect-tracks-sha256", tracks_pin,
+                   "--listens", listens_pipe, "--expect-history-sha256", listens_pin) as port:
+            picks = json.loads(get(port, "/recommendations?user=newcomer&limit=1"))["recommendations"]
+            assert [(p["id"], p["title"]) for p in picks] == [("t1", "Streamed title")], picks
+            assert "music_history_plays 7" in get(port, "/metrics").decode().splitlines()
