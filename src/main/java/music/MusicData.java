@@ -130,6 +130,11 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     }
 
     static void forEachEvent(Path events, List<Track> catalog, Consumer<PlayEvent> consume) throws IOException {
+        forEachEvent(events, catalog, consume, null);
+    }
+
+    static void forEachEvent(Path events, List<Track> catalog, Consumer<PlayEvent> consume, String expectedSha256)
+            throws IOException {
         Set<String> trackIds = catalogIds(catalog);
         forEachRow(events, "user_id\ttrack_id\tplayed_at", fields -> {
             if (!trackIds.contains(fields[1])) {
@@ -142,7 +147,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
                 throw new IllegalArgumentException("Expected ISO-8601 played_at with an explicit UTC offset, found '"
                         + fields[2] + "'", error);
             }
-        });
+        }, expectedSha256);
     }
 
     /** Reads hidden tracks for one listener from a shared feedback table. */

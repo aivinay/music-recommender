@@ -212,3 +212,23 @@ with tempfile.TemporaryDirectory() as directory:
                          ["--expect-feedback-sha256", "0" * 64], ["--expect-tracks-sha256", "bad"]):
         invalid = validate(*invalid_args)
         assert invalid.returncode == 2 and not invalid.stdout, invalid
+
+with tempfile.TemporaryDirectory() as directory:
+    events = Path(directory) / "events.tsv"
+    original = Path("examples/chronological-plays.tsv").read_bytes()
+    events.write_bytes(original)
+    digest = hashlib.sha256(original).hexdigest()
+    pin = ["--expect-events-sha256", digest.upper()]
+    for fmt in ("json", "text"):
+        args = ["--events", events, "--format", fmt]
+        baseline = validate(*args)
+        pinned = validate(*args, *pin)
+        assert baseline.returncode == pinned.returncode == 0 and baseline.stdout == pinned.stdout, pinned
+    events.write_bytes(original.replace(b"maya\tt03", b"maya\tt01"))
+    actual = hashlib.sha256(events.read_bytes()).hexdigest()
+    mismatch = validate("--events", events, *pin, "--format", "json")
+    assert mismatch.returncode == 1 and not mismatch.stdout, mismatch
+    assert all(value in mismatch.stderr for value in (str(events), digest.upper(), actual)), mismatch.stderr
+    for invalid_args in (pin, ["--events", events, "--expect-events-sha256", "bad"]):
+        invalid = validate(*invalid_args)
+        assert invalid.returncode == 2 and not invalid.stdout, invalid

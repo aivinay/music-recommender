@@ -128,7 +128,12 @@ java -jar build/music-recommender.jar validate --format json \
     --feedback deployed/feedback.tsv --expect-feedback-sha256 "$EXPECTED_FEEDBACK_SHA256"
 ```
 
-Supply any subset of the three checksum options. A mismatch exits 1, identifies the file and both digests on stderr, and leaves stdout empty. For chronological preflight with `--events`, only the catalog checksum applies. The event validator rejects history and feedback pins.
+Supply any subset of the three checksum options. A mismatch exits 1, identifies the file and both digests on stderr, and leaves stdout empty. For chronological preflight, use `--expect-events-sha256` with the recorded SHA-256 of the approved events TSV. You can also supply the catalog checksum. The event validator rejects history and feedback pins.
+
+```sh
+java -jar build/music-recommender.jar validate --events examples/chronological-plays.tsv \
+    --expect-events-sha256 "$EXPECTED_EVENTS_SHA256" --format json
+```
 
 To compare an aggregate history import with the source’s play total, run `java -jar build/music-recommender.jar validate --total-plays --format json`. The `totalPlays` field sums the `plays` column, while `listeningRows` counts listener-track rows. Compare `totalPlays` with the label-free `music_history_plays` gauge at `/metrics` after restarting the server with the same catalog and history files. A header-only history reports zero plays. Use this flag with aggregate history only. Combining it with `--events` produces a usage error.
 

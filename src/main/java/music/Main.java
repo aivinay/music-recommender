@@ -35,6 +35,7 @@ public final class Main {
               --seed-track ID   Favorite track for recommend (repeatable, also --seed-track=ID)
               --max-per-artist N  Maximum tracks per artist for recommend (default unlimited)
               --port N          HTTP port for serve (default 8080, 0 for ephemeral)
+              --expect-events-sha256 HEX  Require this event-file checksum for validate --events
               --expect-tracks-sha256 HEX  Require this track-catalog checksum for validate or serve
               --expect-feedback-sha256 HEX  Require this checksum for --feedback in validate or serve
               --expect-history-sha256 HEX  Require this listening-history checksum for validate or serve
@@ -55,7 +56,7 @@ public final class Main {
 
     private static final Set<String> VALUE_OPTIONS = Set.of(
             "--tracks", "--listens", "--feedback", "--format", "--events", "--cutoff",
-            "--expect-tracks-sha256", "--expect-history-sha256", "--expect-feedback-sha256",
+            "--expect-tracks-sha256", "--expect-history-sha256", "--expect-feedback-sha256", "--expect-events-sha256",
             "--port", "--seed-track", "--max-per-artist", "--limit");
 
     private Main() {}
@@ -157,7 +158,7 @@ public final class Main {
                     throw new IllegalArgumentException("Unsupported " + args[0] + " option: " + option);
                 }
                 if (validate && !Set.of("--tracks", "--listens", "--feedback", "--events", "--format",
-                        "--expect-tracks-sha256", "--expect-history-sha256", "--expect-feedback-sha256").contains(option)) {
+                        "--expect-tracks-sha256", "--expect-history-sha256", "--expect-feedback-sha256", "--expect-events-sha256").contains(option)) {
                     throw new IllegalArgumentException("Unsupported validate option: " + option);
                 }
                 switch (option) {
@@ -185,12 +186,13 @@ public final class Main {
                             throw new IllegalArgumentException("--cutoff requires an ISO-8601 timestamp with UTC offset");
                         }
                     }
+                    case "--expect-events-sha256" -> {
+                        if (!validate) throw new IllegalArgumentException(option + " requires validate --events");
+                        expectedDigests.put(option, parseSha256(option, value));
+                    }
                     case "--expect-history-sha256", "--expect-tracks-sha256", "--expect-feedback-sha256" -> {
                         if (!validate && !args[0].equals("serve")) throw new IllegalArgumentException(option + " requires validate or serve");
-                        if (!value.matches("[0-9a-fA-F]{64}")) {
-                            throw new IllegalArgumentException(option + " requires 64 hexadecimal digits");
-                        }
-                        expectedDigests.put(option, value);
+                        expectedDigests.put(option, parseSha256(option, value));
                     }
                     case "--port" -> {
                         if (!args[0].equals("serve")) throw new IllegalArgumentException("--port requires serve");
@@ -214,6 +216,10 @@ public final class Main {
                 }
             }
 
+            String expectedEvents = expectedDigests.get("--expect-events-sha256");
+            if (expectedEvents != null && events == null) {
+                throw new IllegalArgumentException("--expect-events-sha256 requires --events FILE");
+            }
             String expectedTracks = expectedDigests.get("--expect-tracks-sha256");
             String expectedHistory = expectedDigests.get("--expect-history-sha256");
             String expectedFeedback = expectedDigests.get("--expect-feedback-sha256");
@@ -263,7 +269,7 @@ public final class Main {
                 var catalog = MusicData.loadCatalog(tracks, expectedTracks);
                 if (validate) {
                     var summary = new EventSummary(coverage);
-                    MusicData.forEachEvent(events, catalog, summary::add);
+                    MusicData.forEachEvent(events, catalog, summary::add, expectedEvents);
                     summary.print(out, catalog.size(), jsonReport);
                     return reportStatus(out, err);
                 }
@@ -414,6 +420,13 @@ public final class Main {
             throw new IllegalArgumentException(option + " requires a nonempty file path");
         }
         return Path.of(value);
+    }
+
+    private static String parseSha256(String option, String value) {
+        if (!value.matches("[0-9a-fA-F]{64}")) {
+            throw new IllegalArgumentException(option + " requires 64 hexadecimal digits");
+        }
+        return value;
     }
 
     private static int parsePositive(String option, String value) {
