@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -18,6 +19,7 @@ public final class EvaluatorTest {
         rejectsMissingCutoff(tracks);
         rejectsUnknownEventTracks(tracks);
         checksCatalogWithoutTargets(tracks);
+        rejectsDuplicateCatalogBeforeReadingEvents(tracks.get(0));
         countsTrainingOnlyListenersInRankings();
         List<Listening> history = List.of(new Listening("maya", "y", 7),
                 new Listening("maya", "z", 9), new Listening("theo", "a", 1));
@@ -95,6 +97,26 @@ public final class EvaluatorTest {
             }
         } finally {
             Files.deleteIfExists(file);
+        }
+    }
+
+    private static void rejectsDuplicateCatalogBeforeReadingEvents(Track track) {
+        var unreadEvents = new AbstractList<MusicData.PlayEvent>() {
+            @Override
+            public int size() { return 1; }
+
+            @Override
+            public MusicData.PlayEvent get(int index) {
+                throw new AssertionError("Read an event before rejecting the duplicate catalog ID");
+            }
+        };
+        try {
+            Evaluator.evaluateDiscovery(List.of(track, track), unreadEvents, Instant.EPOCH, 1);
+            throw new AssertionError("Accepted duplicate catalog IDs");
+        } catch (IllegalArgumentException expected) {
+            if (!expected.getMessage().equals("Duplicate track ID '" + track.id() + "'")) {
+                throw new AssertionError(expected);
+            }
         }
     }
 

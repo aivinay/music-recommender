@@ -32,8 +32,7 @@ public final class Evaluator {
                                                     Instant cutoff, int limit) {
         requirePositiveLimit(limit);
         var builder = new DiscoverySplit.Builder(cutoff);
-        Set<String> trackIds = new HashSet<>();
-        for (Track track : tracks) trackIds.add(track.id());
+        Set<String> trackIds = MusicData.catalogIds(tracks);
         for (MusicData.PlayEvent event : events) {
             if (!trackIds.contains(event.trackId())) {
                 throw new IllegalArgumentException("Unknown track ID '" + event.trackId() + "'");
@@ -54,8 +53,6 @@ public final class Evaluator {
 
     private static DiscoveryReport scoreDiscovery(List<Track> tracks, DiscoverySplit split, int limit) {
         if (split.targets().isEmpty()) {
-            // The scoring snapshot normally validates catalog uniqueness.
-            MusicData.catalogIds(tracks);
             return new DiscoveryReport(EMPTY_REPORT, split.missingTraining(), split.missingDiscovery());
         }
         Report rankings = score(new MusicData(tracks, split.training()), split.targets(), limit);
