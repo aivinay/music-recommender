@@ -113,3 +113,27 @@ with tempfile.TemporaryDirectory() as directory:
     for invalid in (pin, ["--events", str(path), *pin], args + ["--expect-events-sha256", "bad"]):
         result = subprocess.run(evaluate + invalid, capture_output=True, timeout=10)
         assert result.returncode == 2 and not result.stdout, result
+
+with tempfile.TemporaryDirectory() as directory:
+    catalog = Path(directory) / "tracks.tsv"
+    original = Path("examples/tracks.tsv").read_bytes()
+    catalog.write_bytes(original)
+    digest = hashlib.sha256(original).hexdigest()
+    catalog_pin = ["--tracks", str(catalog), "--expect-tracks-sha256", digest]
+    event_file = Path("examples/chronological-plays.tsv")
+    event_args = ["--events", str(event_file), "--cutoff", "2026-01-01T00:00:00Z"]
+    event_pin = ["--expect-events-sha256", hashlib.sha256(event_file.read_bytes()).hexdigest()]
+    assert report(*catalog_pin) == report()
+    assert report(*catalog_pin, *event_args) == chronological
+    assert report(*catalog_pin, *event_args, *event_pin) == chronological
+
+    changed = original.replace(b"Last Train in Violet\tCopper Meridian\tBreakbeat",
+                               b"Last Train in Violet\tOther Artist\tAmbient")
+    catalog.write_bytes(changed)
+    actual = hashlib.sha256(changed).hexdigest()
+    assert actual != digest
+    for event_path in (event_file, Path(directory) / "missing-events.tsv"):
+        args = ["--events", str(event_path), "--cutoff", "2026-01-01T00:00:00Z"]
+        mismatch = subprocess.run(command + catalog_pin + args + event_pin, capture_output=True, text=True, timeout=10)
+        assert mismatch.returncode == 1 and not mismatch.stdout, mismatch
+        assert all(value in mismatch.stderr for value in (str(catalog), digest, actual)), mismatch.stderr

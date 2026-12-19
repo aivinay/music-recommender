@@ -128,12 +128,14 @@ java -jar build/music-recommender.jar validate --format json \
     --feedback deployed/feedback.tsv --expect-feedback-sha256 "$EXPECTED_FEEDBACK_SHA256"
 ```
 
-Supply any subset of the three checksum options. A mismatch exits 1, identifies the file and both digests on stderr, and leaves stdout empty. For chronological preflight, use `--expect-events-sha256` with the recorded SHA-256 of the approved events TSV. You can also supply the catalog checksum. The event validator rejects history and feedback pins. Pass the same recorded event digest to the evaluation so that scoring also checks the bytes it reads.
+Supply any subset of the three checksum options. A mismatch exits 1, identifies the file and both digests on stderr, and leaves stdout empty. For chronological preflight, use `--expect-events-sha256` with the recorded SHA-256 of the approved events TSV. You can also supply the catalog checksum. The event validator rejects history and feedback pins. Pass the same approved catalog and event digests to both commands. Scoring checks the catalog before opening the event file. The catalog pin can also be used on its own with either chronological or aggregate evaluation.
 
 ```sh
 java -jar build/music-recommender.jar validate --events examples/chronological-plays.tsv \
+    --tracks examples/tracks.tsv --expect-tracks-sha256 "$EXPECTED_TRACKS_SHA256" \
     --expect-events-sha256 "$EXPECTED_EVENTS_SHA256" --format json
 java -jar build/music-recommender.jar evaluate --events examples/chronological-plays.tsv \
+    --tracks examples/tracks.tsv --expect-tracks-sha256 "$EXPECTED_TRACKS_SHA256" \
     --cutoff 2026-01-01T00:00:00Z --limit 3 --expect-events-sha256 "$EXPECTED_EVENTS_SHA256" --format json
 ```
 
