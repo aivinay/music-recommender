@@ -38,7 +38,7 @@ public final class Main {
               --expect-events-sha256 HEX  Verify the event file for validate or evaluate
               --expect-tracks-sha256 HEX  Verify the catalog for validate, serve, or evaluate
               --expect-feedback-sha256 HEX  Require this checksum for --feedback in validate or serve
-              --expect-history-sha256 HEX  Require this listening-history checksum for validate or serve
+              --expect-history-sha256 HEX  Verify aggregate history for validate, serve, or evaluate
               --tracks FILE     Track catalog (default examples/tracks.tsv)
               --listens FILE    Listening history (default examples/listens.tsv)
               --feedback FILE   Listener feedback for validate, serve, recommend, hide, and unhide
@@ -192,13 +192,13 @@ public final class Main {
                         }
                         expectedDigests.put(option, parseSha256(option, value));
                     }
-                    case "--expect-tracks-sha256" -> {
+                    case "--expect-tracks-sha256", "--expect-history-sha256" -> {
                         if (!validate && !args[0].equals("serve") && !args[0].equals("evaluate")) {
                             throw new IllegalArgumentException(option + " requires validate, serve, or evaluate");
                         }
                         expectedDigests.put(option, parseSha256(option, value));
                     }
-                    case "--expect-history-sha256", "--expect-feedback-sha256" -> {
+                    case "--expect-feedback-sha256" -> {
                         if (!validate && !args[0].equals("serve")) throw new IllegalArgumentException(option + " requires validate or serve");
                         expectedDigests.put(option, parseSha256(option, value));
                     }
@@ -264,10 +264,10 @@ public final class Main {
                 return 0;
             }
             if (events != null || cutoff != null) {
+                if (events != null && expectedHistory != null) {
+                    throw new IllegalArgumentException("--expect-history-sha256 cannot be combined with --events");
+                }
                 if (validate) {
-                    if (expectedHistory != null) {
-                        throw new IllegalArgumentException("--expect-history-sha256 cannot be combined with --events");
-                    }
                     if (listens != null || feedback != null) {
                         throw new IllegalArgumentException("validate --events cannot be combined with --listens or --feedback");
                     }
