@@ -12,6 +12,13 @@ public final class TrainingOnlyAllocations {
         for (int i = 0; i < 50_000; i++) {
             builder.add(new MusicData.PlayEvent("listener", "t" + i, beforeCutoff));
         }
+        measure("Training only", builder);
+        builder.add(new MusicData.PlayEvent("listener", "t0", Instant.EPOCH));
+        measure("One repeat at cutoff", builder);
+    }
+
+    private static void measure(String scenario, DiscoverySplit.Builder builder) {
+        System.out.println(scenario);
         var meter = ManagementFactory.getPlatformMXBean(ThreadMXBean.class);
         if (meter == null || !meter.isThreadAllocatedMemorySupported()) {
             throw new IllegalStateException("This benchmark requires thread allocation counters");

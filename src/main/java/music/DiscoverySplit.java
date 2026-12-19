@@ -20,7 +20,8 @@ record DiscoverySplit(List<Listening> training, Map<String, String> targets,
 
     static final class Builder {
         private final Instant cutoff;
-        private boolean sawFuturePlay;
+        // Listener-track pairs seen at or after the cutoff with no known earlier play.
+        private long futureOnlyPairs;
         private final Map<String, Map<String, TrackHistory>> listeners = new TreeMap<>();
 
         Builder(Instant cutoff) {
@@ -36,18 +37,22 @@ record DiscoverySplit(List<Listening> training, Map<String, String> targets,
                     throw new IllegalArgumentException("Training play count exceeds the supported maximum");
                 }
                 history.trainingPlays++;
-                history.firstFuture = null;
-            } else {
-                sawFuturePlay = true;
-                if (history.trainingPlays == 0
-                        && (history.firstFuture == null || event.playedAt().isBefore(history.firstFuture))) {
+                if (history.firstFuture != null) {
+                    futureOnlyPairs--;
+                    history.firstFuture = null;
+                }
+            } else if (history.trainingPlays == 0) {
+                if (history.firstFuture == null) {
+                    futureOnlyPairs++;
+                    history.firstFuture = event.playedAt();
+                } else if (event.playedAt().isBefore(history.firstFuture)) {
                     history.firstFuture = event.playedAt();
                 }
             }
         }
 
         DiscoverySplit finishForScoring() {
-            if (!sawFuturePlay) {
+            if (futureOnlyPairs == 0) {
                 return new DiscoverySplit(List.of(), Map.of(), 0, listeners.size());
             }
             return finish();
