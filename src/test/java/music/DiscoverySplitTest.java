@@ -12,6 +12,7 @@ import music.MusicData.PlayEvent;
 public final class DiscoverySplitTest {
     public static void main(String[] args) throws Exception {
         checksRepeatOnlyScoring();
+        checksDisjointListeners();
         var catalog = MusicData.load(Path.of("examples/tracks.tsv"), Path.of("examples/listens.tsv")).tracks();
         var events = new ArrayList<>(MusicData.loadEvents(Path.of("examples/chronological-plays.tsv"), catalog));
         var cutoff = Instant.parse("2026-01-01T00:00:00Z");
@@ -47,6 +48,20 @@ public final class DiscoverySplitTest {
         checkReport(new Evaluator.DiscoveryReport(new Evaluator.Report(0, 0, 0, 0, 0), 3, 0),
                 Evaluator.evaluateDiscovery(catalog, events, Instant.MIN, 3));
         check(new DiscoverySplit(List.of(), Map.of(), 3, 0), DiscoverySplit.from(events, Instant.MIN));
+    }
+
+    private static void checksDisjointListeners() {
+        var builder = new DiscoverySplit.Builder(Instant.EPOCH);
+        var before = Instant.EPOCH.minusSeconds(1);
+        builder.add(new PlayEvent("lee", "a", before));
+        builder.add(new PlayEvent("lee", "a", Instant.EPOCH));
+        builder.add(new PlayEvent("maya", "b", Instant.EPOCH));
+        check(new DiscoverySplit(List.of(), Map.of(), 1, 1), builder.finishForScoring());
+        check(new DiscoverySplit(List.of(new Listening("lee", "a", 1)), Map.of(), 1, 1), builder.finish());
+
+        builder.add(new PlayEvent("maya", "a", before));
+        var rows = List.of(new Listening("lee", "a", 1), new Listening("maya", "a", 1));
+        check(new DiscoverySplit(rows, Map.of("maya", "b"), 0, 1), builder.finishForScoring());
     }
 
     private static void checksRepeatOnlyScoring() {

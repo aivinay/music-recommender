@@ -15,6 +15,8 @@ public final class TrainingOnlyAllocations {
         measure("Training only", builder);
         builder.add(new MusicData.PlayEvent("listener", "t0", Instant.EPOCH));
         measure("One repeat at cutoff", builder);
+        builder.add(new MusicData.PlayEvent("newcomer", "t0", Instant.EPOCH));
+        measure("Disjoint listeners", builder);
     }
 
     private static void measure(String scenario, DiscoverySplit.Builder builder) {
