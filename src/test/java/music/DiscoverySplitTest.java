@@ -19,6 +19,14 @@ public final class DiscoverySplitTest {
         var expected = new DiscoverySplit(List.of(new Listening("lee", "t04", 1),
                 new Listening("maya", "t01", 2)), Map.of("maya", "t03"), 1, 1);
         check(expected, DiscoverySplit.from(events, cutoff));
+        var trainingOnly = new DiscoverySplit.Builder(Instant.MAX);
+        events.forEach(trainingOnly::add);
+        check(new DiscoverySplit(List.of(), Map.of(), 0, 3), trainingOnly.finishForScoring());
+        if (trainingOnly.finish().training().isEmpty()) throw new AssertionError("Full split lost training");
+        var emptyRankings = new Evaluator.DiscoveryReport(new Evaluator.Report(0, 0, 0, 0, 0), 0, 3);
+        checkReport(emptyRankings, Evaluator.evaluateDiscovery(catalog, events, Instant.MAX, 3));
+        checkReport(emptyRankings, Evaluator.evaluateDiscoveryFile(catalog,
+                Path.of("examples/chronological-plays.tsv"), Instant.MAX, 3, null));
         // Maya's target t03 ties for first on artist and genre, winning by ID.
         // Popularity ranks t04 first, then the unplayed t02 and t03 by ID.
         var expectedReport = new Evaluator.DiscoveryReport(

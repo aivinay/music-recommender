@@ -20,6 +20,7 @@ record DiscoverySplit(List<Listening> training, Map<String, String> targets,
 
     static final class Builder {
         private final Instant cutoff;
+        private boolean sawFuturePlay;
         private final Map<String, Map<String, TrackHistory>> listeners = new TreeMap<>();
 
         Builder(Instant cutoff) {
@@ -36,10 +37,20 @@ record DiscoverySplit(List<Listening> training, Map<String, String> targets,
                 }
                 history.trainingPlays++;
                 history.firstFuture = null;
-            } else if (history.trainingPlays == 0
-                    && (history.firstFuture == null || event.playedAt().isBefore(history.firstFuture))) {
-                history.firstFuture = event.playedAt();
+            } else {
+                sawFuturePlay = true;
+                if (history.trainingPlays == 0
+                        && (history.firstFuture == null || event.playedAt().isBefore(history.firstFuture))) {
+                    history.firstFuture = event.playedAt();
+                }
             }
+        }
+
+        DiscoverySplit finishForScoring() {
+            if (!sawFuturePlay) {
+                return new DiscoverySplit(List.of(), Map.of(), 0, listeners.size());
+            }
+            return finish();
         }
 
         DiscoverySplit finish() {
