@@ -82,7 +82,8 @@ final class RecommendationServer implements AutoCloseable {
                     reply(exchange, 405, readiness ? "{\"error\":\"GET or HEAD required\"}" : "{\"error\":\"GET required\"}");
                 } else if (path.equals("/metrics")) {
                     reply(exchange, 200, "text/plain; version=0.0.4; charset=utf-8",
-                            service.metrics.render(model, exclusions, service.workers.getQueue().size()));
+                            service.metrics.render(model, exclusions, service.workers.getQueue().size(),
+                                    service.workers.getActiveCount()));
                 } else if (path.equals("/version")) {
                     reply(exchange, 200, versionJson);
                 } else if (readiness) {

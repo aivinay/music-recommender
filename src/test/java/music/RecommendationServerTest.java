@@ -101,6 +101,7 @@ public final class RecommendationServerTest {
                 + "# TYPE music_recommendation_duration_seconds histogram\n";
         if (response.statusCode() != 200 || !response.body().startsWith(expected)
                 || response.body().lines().filter(line -> line.startsWith("# HELP music_recommendation_requests_total ")).count() != 1
+                || !response.body().lines().anyMatch(line -> line.matches("music_http_active_workers [12]"))
                 || !response.body().contains("# TYPE music_catalog_tracks gauge\nmusic_catalog_tracks " + tracks + "\n")
                 || !response.body().contains("# HELP music_catalog_tracks_with_history Distinct catalog tracks with listening history in the loaded snapshot.\n"
                         + "# TYPE music_catalog_tracks_with_history gauge\nmusic_catalog_tracks_with_history " + tracksWithHistory + "\n")

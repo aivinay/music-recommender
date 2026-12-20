@@ -194,6 +194,8 @@ curl -fsS "${base_url}/recommendations?user=maya&limit=1"
 
 After startup, `curl -fsS "${base_url}/ready"` returns `{"status":"ready"}` when the model is loaded and the HTTP service is accepting requests. For a headers-only probe, run `curl --fail --head "${base_url}/ready"` and check for HTTP 200. Both readiness methods and the metrics endpoint send `Cache-Control: no-store` so each probe or scrape reaches the running process.
 
+The `music_http_active_workers` gauge estimates how many of the two HTTP pool threads are executing tasks. A metrics scrape can itself occupy one worker. Tasks running on the submitting thread are excluded.
+
 The `music_http_queue_depth` gauge reports how many HTTP tasks are waiting for a worker at scrape time. A depth of 1 means one task is queued in addition to any tasks already running.
 
 The `music_http_caller_runs_total` counter starts at zero. When both HTTP workers are busy and their 32-task queue is full, the submitting thread runs the next task itself. An increase counts one such fallback for any HTTP endpoint. Tasks processed by a worker or discarded after shutdown do not increment the counter.
