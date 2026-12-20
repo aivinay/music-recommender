@@ -121,7 +121,18 @@ public final class Evaluator {
         requirePositiveLimit(limit);
         Map<String, List<String>> byUser = new HashMap<>();
         for (Listening row : data.history()) {
-            byUser.computeIfAbsent(row.userId(), key -> new ArrayList<>()).add(row.trackId());
+            var tracks = byUser.get(row.userId());
+            if (tracks == null) {
+                byUser.put(row.userId(), List.of(row.trackId()));
+            } else {
+                if (tracks.size() == 1) {
+                    var eligibleTracks = new ArrayList<String>();
+                    eligibleTracks.add(tracks.get(0));
+                    byUser.put(row.userId(), eligibleTracks);
+                    tracks = eligibleTracks;
+                }
+                tracks.add(row.trackId());
+            }
         }
         Map<String, String> heldOut = new TreeMap<>();
         for (var entry : byUser.entrySet()) {

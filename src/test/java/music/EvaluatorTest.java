@@ -38,8 +38,17 @@ public final class EvaluatorTest {
         Collections.reverse(reversed);
         check(Evaluator.evaluate(data, 3), Evaluator.evaluate(new MusicData(tracks, reversed), 3));
 
-        MusicData single = new MusicData(tracks, List.of(new Listening("maya", "z", 7)));
-        check(new Evaluator.Report(0, 0, 0, 0, 0), Evaluator.evaluate(single, 3));
+        MusicData singles = new MusicData(tracks, List.of(new Listening("maya", "z", 7),
+                new Listening("theo", "z", 1)));
+        var skipped = Evaluator.evaluateAggregate(singles, 3);
+        check(new Evaluator.Report(0, 0, 0, 0, 0), skipped.rankings());
+        if (skipped.insufficientHistory() != 2) throw new AssertionError("Expected two skipped listeners");
+
+        var interleaved = List.of(new Listening("maya", "z", 9), new Listening("theo", "a", 1),
+                new Listening("maya", "y", 7));
+        var mixed = Evaluator.evaluateAggregate(new MusicData(tracks, interleaved), 3);
+        check(new Evaluator.Report(1, 1, 1, 1, 1.0 / 3), mixed.rankings());
+        if (mixed.insufficientHistory() != 1) throw new AssertionError("Expected one skipped listener");
         try {
             Evaluator.evaluate(data, 0);
             throw new AssertionError("Expected a positive-limit check");
