@@ -139,6 +139,15 @@ java -jar build/music-recommender.jar evaluate --events examples/chronological-p
     --cutoff 2026-01-01T00:00:00Z --limit 3 --expect-events-sha256 "$EXPECTED_EVENTS_SHA256" --format json
 ```
 
+To reproduce a listener’s ranking offline, use the same approved digests and files as the deployed service. The feedback check covers every listener’s rows, including those that do not affect this ranking.
+
+```sh
+java -jar build/music-recommender.jar recommend maya --format json \
+    --tracks deployed/tracks.tsv --expect-tracks-sha256 "$EXPECTED_TRACKS_SHA256" \
+    --listens deployed/listens.tsv --expect-history-sha256 "$EXPECTED_HISTORY_SHA256" \
+    --feedback deployed/feedback.tsv --expect-feedback-sha256 "$EXPECTED_FEEDBACK_SHA256"
+```
+
 For aggregate evaluation, pass the same approved catalog and history digests to preflight and scoring:
 
 ```sh

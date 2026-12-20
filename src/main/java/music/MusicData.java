@@ -151,13 +151,13 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     }
 
     /** Reads hidden tracks for one listener from a shared feedback table. */
-    static Set<String> loadHiddenTracks(Path feedback, String userId, List<Track> catalog) throws IOException {
+    static Set<String> loadHiddenTracks(Path feedback, String userId, List<Track> catalog, String expectedSha256) throws IOException {
         Set<String> hidden = new HashSet<>();
         forEachFeedback(feedback, catalog, row -> {
             if (row.userId().equals(userId)) {
                 hidden.add(row.trackId());
             }
-        });
+        }, expectedSha256);
         return hidden;
     }
 

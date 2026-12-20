@@ -36,9 +36,9 @@ public final class Main {
               --max-per-artist N  Maximum tracks per artist for recommend (default unlimited)
               --port N          HTTP port for serve (default 8080, 0 for ephemeral)
               --expect-events-sha256 HEX  Verify the event file for validate or evaluate
-              --expect-tracks-sha256 HEX  Verify the catalog for validate, serve, or evaluate
-              --expect-feedback-sha256 HEX  Require this checksum for --feedback in validate or serve
-              --expect-history-sha256 HEX  Verify aggregate history for validate, serve, or evaluate
+              --expect-tracks-sha256 HEX  Verify the catalog for validate, serve, recommend, or evaluate
+              --expect-feedback-sha256 HEX  Require this checksum for --feedback in validate, serve, or recommend
+              --expect-history-sha256 HEX  Verify aggregate history for validate, serve, recommend, or evaluate
               --tracks FILE     Track catalog (default examples/tracks.tsv)
               --listens FILE    Listening history (default examples/listens.tsv)
               --feedback FILE   Listener feedback for validate, serve, recommend, hide, and unhide
@@ -193,13 +193,15 @@ public final class Main {
                         expectedDigests.put(option, parseSha256(option, value));
                     }
                     case "--expect-tracks-sha256", "--expect-history-sha256" -> {
-                        if (!validate && !args[0].equals("serve") && !args[0].equals("evaluate")) {
-                            throw new IllegalArgumentException(option + " requires validate, serve, or evaluate");
+                        if (!Set.of("validate", "serve", "recommend", "evaluate").contains(args[0])) {
+                            throw new IllegalArgumentException(option + " requires validate, serve, recommend, or evaluate");
                         }
                         expectedDigests.put(option, parseSha256(option, value));
                     }
                     case "--expect-feedback-sha256" -> {
-                        if (!validate && !args[0].equals("serve")) throw new IllegalArgumentException(option + " requires validate or serve");
+                        if (!Set.of("validate", "serve", "recommend").contains(args[0])) {
+                            throw new IllegalArgumentException(option + " requires validate, serve, or recommend");
+                        }
                         expectedDigests.put(option, parseSha256(option, value));
                     }
                     case "--port" -> {
@@ -354,7 +356,7 @@ public final class Main {
                     printEvaluation(aggregate, limit, out);
                 }
             } else {
-                Set<String> hidden = feedback == null ? Set.of() : MusicData.loadHiddenTracks(feedback, user, data.tracks());
+                Set<String> hidden = feedback == null ? Set.of() : MusicData.loadHiddenTracks(feedback, user, data.tracks(), expectedFeedback);
                 var picks = new Recommender(data).recommend(user, limit, maxPerArtist, hidden, seeds);
                 if (jsonReport) {
                     out.println(RecommendationJson.encode(picks));

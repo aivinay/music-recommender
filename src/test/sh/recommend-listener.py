@@ -1,4 +1,5 @@
 """Check listener argument handling in the packaged recommendation CLI."""
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -55,6 +56,26 @@ with tempfile.TemporaryDirectory() as directory:
     assert pick["id"] == "x" and pick["title"] == title and isinstance(pick["score"], (float, int))
     feedback.write_text("user_id\ttrack_id\nnew\tx\n")
     assert json.loads(subprocess.check_output([*args, "--feedback", feedback])) == {"recommendations": []}
+    lookup = [*args, "--feedback", feedback]
+    baseline = subprocess.check_output(lookup, timeout=10)
+    pins = []
+    for name, path in (("tracks", catalog), ("history", listens), ("feedback", feedback)):
+        flag = f"--expect-{name}-sha256"
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        pins.extend([flag, digest])
+        assert subprocess.check_output([*lookup, flag, digest], timeout=10) == baseline
+        mismatch = subprocess.run([*lookup, flag, "0" * 64], capture_output=True, text=True, timeout=10)
+        assert mismatch.returncode == 1 and not mismatch.stdout, mismatch
+        assert all(part in mismatch.stderr for part in (str(path), digest, "0" * 64)), mismatch.stderr
+    assert subprocess.check_output([*lookup, *pins], timeout=10) == baseline
+    with feedback.open("a") as stream:
+        stream.write("other\tx\n")
+    changed = subprocess.run([*lookup, *pins], capture_output=True, text=True, timeout=10)
+    assert changed.returncode == 1 and not changed.stdout and str(feedback) in changed.stderr, changed
+    missing_file = subprocess.run([*args, "--expect-feedback-sha256", "0" * 64],
+                                  capture_output=True, text=True, timeout=10)
+    assert missing_file.returncode == 2 and not missing_file.stdout and "requires --feedback" in missing_file.stderr
+
     invalid = subprocess.run([*args, "--seed-track", "absent"], capture_output=True)
     assert invalid.returncode == 2 and not invalid.stdout and b"absent" in invalid.stderr
 
