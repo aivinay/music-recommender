@@ -20,6 +20,7 @@ public final class RecommenderTest {
         ranksWithUnplayedSeeds();
         ranksWhenAllPlayedTracksAreHeard();
         ranksWithHiddenPeerCandidates();
+        countsNeighborsWithOnlyExcludedTracks();
         personalizedTopKMatchesFullRanking();
         limitsTracksPerArtist();
         excludesHiddenTracks();
@@ -110,6 +111,21 @@ public final class RecommenderTest {
         equal("Played by listeners with similar taste", picks.get(0).reason());
         close(0.45 / 2 + 0.10 * Math.log1p(1) / Math.log1p(2), picks.get(0).score());
         equal(genrePick, picks.get(1));
+    }
+
+    private static void countsNeighborsWithOnlyExcludedTracks() {
+        var engine = model(List.of(SEED, PEER, HIT), List.of(new Listening("me", "seed", 1),
+                new Listening("a", "seed", 1), new Listening("a", "peer", 1),
+                new Listening("b", "seed", 1), new Listening("b", "hit", 1)));
+        // Both neighbors have equal similarity, even though b has no eligible track.
+        double score = 0.45 / (2 * Math.sqrt(2)) + 0.10 * Math.log1p(1) / Math.log1p(3);
+        for (var favorites : List.of(List.<String>of(), List.of("seed"))) {
+            var picks = engine.recommend("me", 3, 3, Set.of("hit"), favorites);
+            equal(List.of("peer"), ids(picks));
+            close(score, picks.get(0).score());
+            equal(favorites.isEmpty() ? "Played by listeners with similar taste"
+                    : "Played by listeners who also played Night Train", picks.get(0).reason());
+        }
     }
 
     private static void ranksForNewListeners() {

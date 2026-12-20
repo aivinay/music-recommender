@@ -301,7 +301,10 @@ public final class Recommender {
             if (similarity > 0) {
                 similaritySum += similarity;
                 for (var play : neighbor.entrySet()) {
-                    support.merge(play.getKey(), similarity * play.getValue(), Double::sum);
+                    String id = play.getKey();
+                    if (!hidden.contains(id) && !heard.containsKey(id)) {
+                        support.merge(id, similarity * play.getValue(), Double::sum);
+                    }
                 }
             }
         }
