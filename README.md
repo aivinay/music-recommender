@@ -227,10 +227,10 @@ sum(rate(music_recommendation_empty_results_total{job="music-recommender"}[5m]))
 
 Both sums cover the same service instances. The comparison keeps the successful request rate as the denominator when it is positive and omits the result when it is zero. For example, with one catalog track already played by Maya, a request for Maya returns no tracks and a request for a new listener returns one. With those two successes in the same scrape interval, the fraction is 1/2 (50%). A request with `limit=0` increments only the 400 counter and leaves the fraction unchanged.
 
-The `music_recommendation_duration_seconds` histogram times each recommendation from handler entry through preparation of its success or error response, before the network write. Its inclusive upper bounds are 1, 5, 10, 25, 50, 100, 250, 500, and 1000 milliseconds, plus infinity. To estimate the 95th percentile in seconds over five minutes, use:
+The `music_recommendation_duration_seconds` histogram times each recommendation from handler entry through preparation of its success or error response, before the network write. Its inclusive upper bounds are 1, 5, 10, 25, 50, 100, 250, 500, and 1000 milliseconds, plus infinity. To estimate the 95th percentile in seconds across all instances of one scrape job over five minutes, replace `music-recommender` with that job’s label value in the query below.
 
 ```promql
-histogram_quantile(0.95, sum by (le) (rate(music_recommendation_duration_seconds_bucket[5m])))
+histogram_quantile(0.95, sum by (le) (rate(music_recommendation_duration_seconds_bucket{job="music-recommender"}[5m])))
 ```
 
 To identify the build serving that port, run `curl -fsS "${base_url}/version"`. The JSON `revision` field contains the same value as the running JAR’s `--version` command, including `unknown` for builds without revision metadata.
