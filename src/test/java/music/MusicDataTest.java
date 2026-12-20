@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.AbstractList;
 import java.util.List;
 
 public final class MusicDataTest {
@@ -118,7 +119,14 @@ public final class MusicDataTest {
         Listening heard = new Listening("u1", "t1", 3);
         Listening samePair = new Listening("u1", "t1", 1);
         Listening unknown = new Listening("u1", "missing", 1);
-        rejects("duplicate track IDs", () -> new MusicData(List.of(track, sameId), List.of()));
+        var unreadHistory = new AbstractList<Listening>() {
+            @Override public int size() { return 1; }
+            @Override public Listening get(int index) {
+                throw new AssertionError("Read history before rejecting duplicate catalog ID");
+            }
+        };
+        var error = rejects("duplicate track IDs", () -> new MusicData(List.of(track, sameId), unreadHistory));
+        check("Duplicate track ID 't1'".equals(error.getMessage()), "Unexpected catalog error: " + error);
         rejects("unknown track reference", () -> new MusicData(List.of(track), List.of(unknown)));
         rejects("duplicate listener-track pair", () -> new MusicData(List.of(track), List.of(heard, samePair)));
     }

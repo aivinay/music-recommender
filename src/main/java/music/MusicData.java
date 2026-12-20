@@ -32,8 +32,8 @@ import java.util.function.Function;
 public record MusicData(List<Track> tracks, List<Listening> history) {
     public MusicData {
         tracks = List.copyOf(tracks);
-        history = List.copyOf(history);
         Set<String> trackIds = catalogIds(tracks);
+        history = List.copyOf(history);
         Map<String, Set<String>> seen = new HashMap<>();
         for (Listening row : history) validateHistoryRow(row, trackIds, seen);
     }
