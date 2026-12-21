@@ -12,7 +12,7 @@ import time
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        status = 302 if self.path == os.environ["REDIRECT_PATH"] else 200
+        status = int(os.environ["HTTP_STATUS"]) if self.path == os.environ["STATUS_PATH"] else 200
         if self.path == "/ready" and os.environ["STARTUP"] in ("recover", "disconnect"):
             if not getattr(self.server, "sent_unavailable", False):
                 self.server.sent_unavailable = True
@@ -83,12 +83,12 @@ else:
         ]
         def check(path, body, version_body, diagnostic, startup="normal", ranking="", reference=None,
                   ranking_type="application/json", implicit_revision=False,
-                  ready_type="application/json", version_type="application/json"):
+                  ready_type="application/json", version_type="application/json", http_status=302):
             run = subprocess.run(
                 ["bash", "src/test/sh/packaged-readiness.sh", str(Path(__file__).resolve()), "fixture.jar",
                  *([] if implicit_revision else ["fixture"]),
                  *([str(reference)] if reference is not None else [])],
-                env={**os.environ, "REDIRECT_PATH": path, "READY_BODY": body, "VERSION_BODY": version_body,
+                env={**os.environ, "STATUS_PATH": path, "HTTP_STATUS": str(http_status), "READY_BODY": body, "VERSION_BODY": version_body,
                      "PID_FILE": str(pid_file), "STARTUP": startup, "RANKING_BODY": ranking,
                      "READY_TYPE": ready_type, "VERSION_TYPE": version_type, "RANKING_TYPE": ranking_type, "TMPDIR": directory},
                 capture_output=True, text=True, timeout=20,
@@ -117,6 +117,8 @@ else:
                 ("Application/JSON; charset=utf-8", ""),
             ]:
                 check("", ready, version, diagnostic, **{f"{endpoint}_type": media_type})
+        for status in (404, 503):
+            check("/version", ready, version, f"Expected HTTP 200 from /version, got {status}", http_status=status)
         for case in cases:
             check(*case)
         check("", ready, version, "did not exit within 5 seconds of SIGTERM", startup="ignore-term")

@@ -94,7 +94,7 @@ except (ValueError, UnicodeError) as error:
 if members != (("status", "ready"),):
     sys.exit("Unexpected readiness response: expected an object with status ready")
 ' < "$body"
-            metadata=$(curl --noproxy '*' -fsS --max-time 1 -o "$body" -w '%{http_code} %{content_type}' "http://127.0.0.1:$port/version")
+            metadata=$(curl --noproxy '*' -sS --max-time 1 -o "$body" -w '%{http_code} %{content_type}' "http://127.0.0.1:$port/version")
             status=${metadata%% *}
             if [[ $status != 200 ]]; then
                 echo "Expected HTTP 200 from /version, got $status" >&2
