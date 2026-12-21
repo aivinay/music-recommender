@@ -46,6 +46,10 @@ if (( $# == 2 )); then
         exit "$lookup_status"
     fi
     expected_revision=$(<"$work/revision")
+    if [[ -z "$expected_revision" ]]; then
+        echo "CLI revision is empty (--version)" >&2
+        exit 1
+    fi
 fi
 
 # Create the log before the polling loop can race the child's redirection.

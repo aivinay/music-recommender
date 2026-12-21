@@ -32,8 +32,13 @@ if sys.argv[1:2] == ["-jar"]:
     Path(os.environ["PID_FILE"]).write_text(str(os.getpid()))
     if sys.argv[-1] == "--version":
         time.sleep(60 if os.environ["STARTUP"] == "hung-lookup" else 0.3)
-        print("fixture")
+        if os.environ["STARTUP"] == "empty-revision":
+            sys.exit(0)
+        print("" if os.environ["STARTUP"] == "newline-revision" else "fixture")
         sys.exit(0)
+    if os.environ["STARTUP"] in ("empty-revision", "newline-revision"):
+        Path(os.environ["PID_FILE"]).with_name("unexpected-serve").touch()
+        sys.exit("unexpected server startup after empty revision")
     if os.environ["STARTUP"] == "hung-lookup":
         sys.exit("unexpected server startup after hung lookup")
     if os.environ["STARTUP"] == "ignore-term":
@@ -98,6 +103,8 @@ else:
             assert not list(Path(directory).iterdir()), "Readiness check left temporary files"
             return run
 
+        for startup in ("empty-revision", "newline-revision"):
+            check("", ready, version, "CLI revision is empty", startup=startup, implicit_revision=True)
         check("", ready, version, "", implicit_revision=True)
         check("", ready, version, "Timed out waiting for CLI revision", startup="hung-lookup", implicit_revision=True)
         for case in cases:
