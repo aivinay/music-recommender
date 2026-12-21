@@ -19,6 +19,10 @@ def summary(*args):
     return json.loads(result.stdout)
 
 
+for action, diagnostic in (("validate", "requires --events"), ("evaluate", "requires validate")):
+    invalid = subprocess.run([*command[:-1], action, "--event-listeners"], capture_output=True, text=True, timeout=10)
+    assert invalid.returncode == 2 and not invalid.stdout and diagnostic in invalid.stderr, invalid
+
 demo = validate()
 assert validate("--format", "text").stdout == demo.stdout
 assert summary() == {"tracks": 14, "listeningRows": 24}
@@ -60,6 +64,7 @@ with tempfile.TemporaryDirectory() as directory:
     assert summary("--tracks", catalog, "--events", events, "--catalog-coverage")["tracksWithEvents"] == 1
     events.write_text(header)
     assert summary("--tracks", catalog, "--events", events, "--catalog-coverage")["tracksWithEvents"] == 0
+    assert summary("--tracks", catalog, "--events", events, "--event-listeners")["eventListeners"] == 0
     empty_coverage = validate("--tracks", catalog, "--events", events, "--catalog-coverage")
     assert empty_coverage.returncode == 0 and empty_coverage.stdout.splitlines()[-1] == "Catalog tracks with events: 0"
     assert summary("--tracks", catalog, "--events", events) == {
@@ -219,6 +224,10 @@ with tempfile.TemporaryDirectory() as directory:
     events.write_bytes(original)
     digest = hashlib.sha256(original).hexdigest()
     pin = ["--expect-events-sha256", digest.upper()]
+    counted = ["--events", events, "--event-listeners", "--catalog-coverage", *pin]
+    counts = summary(*counted)
+    assert (counts["eventListeners"], counts["tracksWithEvents"], counts["events"]) == (3, 5, 6)
+    assert "Event listeners: 3" in validate(*counted).stdout.splitlines()
     for fmt in ("json", "text"):
         args = ["--events", events, "--format", fmt]
         baseline = validate(*args)

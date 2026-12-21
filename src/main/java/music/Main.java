@@ -45,6 +45,7 @@ public final class Main {
               --feedback-count  Report validated rows from --feedback FILE
               --feedback-exclusions  Report distinct listener-track pairs from --feedback FILE
               --total-plays     Sum plays in aggregate listening history
+              --event-listeners    Count distinct listeners in a validated event file
               --history-listeners  Count distinct listeners in aggregate listening history
               --catalog-coverage  Count distinct tracks in listening history or events
               --events FILE     Timestamped plays for chronological evaluation
@@ -136,7 +137,7 @@ public final class Main {
                     throw new IllegalArgumentException("Duplicate option: " + option);
                 }
                 if (option.equals("--feedback-count") || option.equals("--feedback-exclusions")
-                        || option.equals("--history-listeners") || option.equals("--total-plays")) {
+                        || option.equals("--event-listeners") || option.equals("--history-listeners") || option.equals("--total-plays")) {
                     if (!validate) throw new IllegalArgumentException(option + " requires validate");
                     continue;
                 }
@@ -240,6 +241,10 @@ public final class Main {
             if (reportTotal && events != null) {
                 throw new IllegalArgumentException("--total-plays cannot be combined with --events");
             }
+            boolean countEventListeners = seenOptions.contains("--event-listeners");
+            if (countEventListeners && events == null) {
+                throw new IllegalArgumentException("--event-listeners requires --events FILE");
+            }
             boolean countListeners = seenOptions.contains("--history-listeners");
             if (countListeners && events != null) {
                 throw new IllegalArgumentException("--history-listeners cannot be combined with --events");
@@ -278,7 +283,7 @@ public final class Main {
                 }
                 var catalog = MusicData.loadCatalog(tracks, expectedTracks);
                 if (validate) {
-                    var summary = new EventSummary(coverage);
+                    var summary = new EventSummary(coverage, countEventListeners);
                     MusicData.forEachEvent(events, catalog, summary::add, expectedEvents);
                     summary.print(out, catalog.size(), jsonReport);
                     return reportStatus(out, err);
@@ -397,12 +402,15 @@ public final class Main {
         private Instant latest = Instant.MIN;
 
         private final Set<String> eventTracks;
+        private final Set<String> eventListeners;
 
-        EventSummary(boolean coverage) {
+        EventSummary(boolean coverage, boolean countListeners) {
+            eventListeners = countListeners ? new HashSet<>() : null;
             eventTracks = coverage ? new HashSet<>() : null;
         }
 
         void add(MusicData.PlayEvent event) {
+            if (eventListeners != null) eventListeners.add(event.userId());
             if (eventTracks != null) eventTracks.add(event.trackId());
             Instant time = event.playedAt();
             if (time.isBefore(earliest)) earliest = time;
@@ -413,6 +421,7 @@ public final class Main {
         void print(PrintStream out, int tracks, boolean json) {
             if (json) {
                 String extra = eventTracks == null ? "" : ",\"tracksWithEvents\":" + eventTracks.size();
+                if (eventListeners != null) extra += ",\"eventListeners\":" + eventListeners.size();
                 out.printf(Locale.ROOT, "{\"tracks\":%d,\"events\":%d,\"earliestUtc\":%s,\"latestUtc\":%s%s}%n",
                         tracks, count, count == 0 ? "null" : "\"" + earliest + "\"",
                         count == 0 ? "null" : "\"" + latest + "\"", extra);
@@ -422,6 +431,7 @@ public final class Main {
             if (count == 0) out.println("UTC event range: empty");
             else out.printf("UTC event range: %s to %s%n", earliest, latest);
             if (eventTracks != null) out.println("Catalog tracks with events: " + eventTracks.size());
+            if (eventListeners != null) out.println("Event listeners: " + eventListeners.size());
         }
     }
 
