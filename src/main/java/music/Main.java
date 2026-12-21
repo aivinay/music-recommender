@@ -257,7 +257,9 @@ public final class Main {
             if (feedbackCount && feedback == null) {
                 throw new IllegalArgumentException("--feedback-count requires --feedback FILE");
             }
-            if (jsonReport) out = new PrintStream(out, true, StandardCharsets.UTF_8);
+            if (jsonReport || args[0].equals("recommend")) {
+                out = new PrintStream(out, true, StandardCharsets.UTF_8);
+            }
 
             if (feedbackTrack != null) {
                 if (feedback == null) throw new IllegalArgumentException(args[0] + " requires --feedback FILE");
