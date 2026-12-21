@@ -57,6 +57,16 @@ fi
 "$1" -jar "$2" serve --port 0 >>"$log" 2>&1 &
 child_pid=$!
 
+require_json_type() {
+    python3 -c '
+import sys
+endpoint, content_type = sys.argv[1:]
+if content_type.partition(";")[0].strip().lower() != "application/json":
+    received = content_type or "(missing)"
+    sys.exit(f"Expected application/json from {endpoint}, got {received}")
+' "$1" "$2"
+}
+
 last_status=
 deadline=$((SECONDS + 15))
 while (( SECONDS < deadline )); do
@@ -67,11 +77,13 @@ while (( SECONDS < deadline )); do
     fi
     port=$(sed -n 's|^Listening on http://127\.0\.0\.1:\([0-9][0-9]*\)$|\1|p' "$log")
     if [[ -n "$port" ]]; then
-        if status=$(curl --noproxy '*' -fs --max-time 1 -o "$body" -w '%{http_code}' "http://127.0.0.1:$port/ready"); then
+        if metadata=$(curl --noproxy '*' -fs --max-time 1 -o "$body" -w '%{http_code} %{content_type}' "http://127.0.0.1:$port/ready"); then
+            status=${metadata%% *}
             if [[ $status != 200 ]]; then
                 echo "Expected HTTP 200 from /ready, got $status" >&2
                 exit 1
             fi
+            require_json_type /ready "${metadata#* }"
             python3 -c '
 import json, sys
 try:
@@ -82,11 +94,13 @@ except (ValueError, UnicodeError) as error:
 if members != (("status", "ready"),):
     sys.exit("Unexpected readiness response: expected an object with status ready")
 ' < "$body"
-            status=$(curl --noproxy '*' -fsS --max-time 1 -o "$body" -w '%{http_code}' "http://127.0.0.1:$port/version")
+            metadata=$(curl --noproxy '*' -fsS --max-time 1 -o "$body" -w '%{http_code} %{content_type}' "http://127.0.0.1:$port/version")
+            status=${metadata%% *}
             if [[ $status != 200 ]]; then
                 echo "Expected HTTP 200 from /version, got $status" >&2
                 exit 1
             fi
+            require_json_type /version "${metadata#* }"
             python3 -c '
 import json, sys
 try:
@@ -105,12 +119,12 @@ if actual != expected:
                 metadata=$(curl --noproxy '*' -fsS --max-time 3 -o "$body" -w '%{http_code} %{content_type}' \
                     "http://127.0.0.1:$port/recommendations?user=maya&limit=3")
                 status=${metadata%% *}
-                content_type=${metadata#* }
                 if [[ $status != 200 ]]; then
                     echo "Expected HTTP 200 for Maya's recommendations" >&2
                     exit 1
                 fi
-                python3 - "$body" "$4" "$content_type" <<'PY'
+                require_json_type /recommendations "${metadata#* }"
+                python3 - "$body" "$4" <<'PY'
 import json
 import sys
 from decimal import Decimal, InvalidOperation
@@ -141,10 +155,6 @@ def load_report(path, label):
     except (OSError, ValueError, InvalidOperation) as error:
         sys.exit(f"Invalid {label}: {error}")
 
-content_type = sys.argv[3]
-if content_type.partition(";")[0].strip().lower() != "application/json":
-    sys.exit(f"Expected application/json from /recommendations, got {content_type or '(missing)'}")
-
 actual = load_report(sys.argv[1], "HTTP ranking response")
 expected = load_report(sys.argv[2], f"ranking reference {sys.argv[2]}")
 if actual != expected:
@@ -171,8 +181,8 @@ PY
                 exit 1
             fi
             exit 0
-        elif [[ $status =~ ^[1-5][0-9][0-9]$ ]]; then
-            last_status=$status
+        elif [[ ${metadata%% *} =~ ^[1-5][0-9][0-9]$ ]]; then
+            last_status=${metadata%% *}
         fi
     fi
     sleep 0.1

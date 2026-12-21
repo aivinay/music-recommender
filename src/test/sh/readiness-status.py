@@ -20,8 +20,10 @@ class Handler(BaseHTTPRequestHandler):
             elif os.environ["STARTUP"] == "disconnect":
                 return
         self.send_response(status)
-        if self.path.startswith("/recommendations?") and os.environ["RANKING_TYPE"]:
-            self.send_header("Content-Type", os.environ["RANKING_TYPE"])
+        types = {"/ready": os.environ["READY_TYPE"], "/version": os.environ["VERSION_TYPE"],
+                 "/recommendations?user=maya&limit=3": os.environ["RANKING_TYPE"]}
+        if types[self.path]:
+            self.send_header("Content-Type", types[self.path])
         self.end_headers()
         bodies = {"/ready": os.environ["READY_BODY"].encode(), "/version": os.environ["VERSION_BODY"].encode()}
         bodies["/recommendations?user=maya&limit=3"] = os.environ.get("RANKING_BODY", "").encode()
@@ -80,14 +82,15 @@ else:
             ("", ready, '{"revision":123}', "expected one string revision field"),
         ]
         def check(path, body, version_body, diagnostic, startup="normal", ranking="", reference=None,
-                  ranking_type="application/json", implicit_revision=False):
+                  ranking_type="application/json", implicit_revision=False,
+                  ready_type="application/json", version_type="application/json"):
             run = subprocess.run(
                 ["bash", "src/test/sh/packaged-readiness.sh", str(Path(__file__).resolve()), "fixture.jar",
                  *([] if implicit_revision else ["fixture"]),
                  *([str(reference)] if reference is not None else [])],
                 env={**os.environ, "REDIRECT_PATH": path, "READY_BODY": body, "VERSION_BODY": version_body,
                      "PID_FILE": str(pid_file), "STARTUP": startup, "RANKING_BODY": ranking,
-                     "RANKING_TYPE": ranking_type, "TMPDIR": directory},
+                     "READY_TYPE": ready_type, "VERSION_TYPE": version_type, "RANKING_TYPE": ranking_type, "TMPDIR": directory},
                 capture_output=True, text=True, timeout=20,
             )
             assert run.returncode == (1 if diagnostic else 0), run.stderr
@@ -107,6 +110,13 @@ else:
             check("", ready, version, "CLI revision is empty", startup=startup, implicit_revision=True)
         check("", ready, version, "", implicit_revision=True)
         check("", ready, version, "Timed out waiting for CLI revision", startup="hung-lookup", implicit_revision=True)
+        for endpoint in ("ready", "version"):
+            for media_type, diagnostic in [
+                ("", f"Expected application/json from /{endpoint}, got (missing)"),
+                ("text/plain", f"Expected application/json from /{endpoint}, got text/plain"),
+                ("Application/JSON; charset=utf-8", ""),
+            ]:
+                check("", ready, version, diagnostic, **{f"{endpoint}_type": media_type})
         for case in cases:
             check(*case)
         check("", ready, version, "did not exit within 5 seconds of SIGTERM", startup="ignore-term")
