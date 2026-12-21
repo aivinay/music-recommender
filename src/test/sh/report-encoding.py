@@ -16,6 +16,13 @@ for args in (["validate"], ["validate", *events], ["evaluate"], ["evaluate", *ev
     expected = json.loads(default.decode("utf-8"))
     assert isinstance(expected, dict) and json.loads(redirected.decode("utf-8")) == expected, args
 
+for options in ([], [*events, *cutoff]):
+    command = ["-jar", jar, "evaluate", "--limit", "12", *options]
+    baseline = subprocess.check_output([java, "-Duser.language=en", "-Duser.country=US", *command], timeout=10)
+    localized = subprocess.check_output([java, "-Duser.language=ar", "-Duser.country=EG", *command], timeout=10)
+    assert b"model\thit_rate@12\tmrr@12" in baseline.splitlines()
+    assert localized == baseline, localized
+
 with tempfile.TemporaryDirectory() as directory:
     tracks = Path(directory) / "tracks.tsv"
     history = Path(directory) / "listens.tsv"

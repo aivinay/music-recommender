@@ -490,7 +490,7 @@ public final class Main {
     }
 
     private static void printMetrics(Evaluator.Report report, int limit, PrintStream out) {
-        out.printf("model\thit_rate@%d\tmrr@%d%n", limit, limit);
+        out.printf(Locale.ROOT, "model\thit_rate@%d\tmrr@%d%n", limit, limit);
         out.printf(Locale.ROOT, "personalized\t%.3f\t%.3f%n",
                 report.hitRate(), report.meanReciprocalRank());
         out.printf(Locale.ROOT, "popularity\t%.3f\t%.3f%n",
