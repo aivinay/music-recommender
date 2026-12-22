@@ -298,6 +298,15 @@ java -jar build/music-recommender.jar hide maya t04 --feedback example-feedback.
 java -jar build/music-recommender.jar recommend maya --feedback example-feedback.tsv
 ```
 
+To check the catalog before changing feedback, pass the SHA-256 digest recorded for the approved catalog. Both commands verify the catalog before opening the feedback file or its writer lock.
+
+```sh
+java -jar build/music-recommender.jar hide maya t04 --feedback example-feedback.tsv \
+    --tracks examples/tracks.tsv --expect-tracks-sha256 "$EXPECTED_TRACKS_SHA256"
+java -jar build/music-recommender.jar unhide maya t04 --feedback example-feedback.tsv \
+    --tracks examples/tracks.tsv --expect-tracks-sha256 "$EXPECTED_TRACKS_SHA256"
+```
+
 For a listener ID beginning with two hyphens, use the same literal spelling as for recommendations. These commands hide and then restore track `t04` for the listener named `--help`:
 
 ```sh

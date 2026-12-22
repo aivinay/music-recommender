@@ -73,6 +73,26 @@ def check_snapshot(port, track, exclusions):
     assert f"music_feedback_exclusions {exclusions}" in metrics, metrics
 
 
+# A stale catalog must fail before the feedback writer opens its target or lock.
+with tempfile.TemporaryDirectory() as directory:
+    target = Path(directory) / "feedback.tsv"
+    catalog = Path("examples/tracks.tsv")
+    digest = hashlib.sha256(catalog.read_bytes()).hexdigest()
+    for action in ("hide", "unhide"):
+        args = [*command, action, "maya", "t03", "--feedback", target, "--tracks", catalog,
+                "--expect-tracks-sha256"]
+        before = target.read_bytes() if target.exists() else None
+        rejected = subprocess.run([*args, "0" * 64], capture_output=True, text=True, timeout=10)
+        assert rejected.returncode == 1 and not rejected.stdout, rejected
+        assert str(catalog) in rejected.stderr and digest in rejected.stderr, rejected.stderr
+        if before is None:
+            assert not list(target.parent.iterdir())
+        else:
+            assert target.read_bytes() == before
+        subprocess.run([*args, digest], check=True, timeout=10)
+        assert ("maya\tt03" in target.read_text().splitlines()) == (action == "hide")
+
+
 with tempfile.TemporaryDirectory() as directory:
     feedback = Path(directory) / "feedback.tsv"
     feedback.write_text("user_id\ttrack_id\n")

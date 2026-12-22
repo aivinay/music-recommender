@@ -36,7 +36,7 @@ public final class Main {
               --max-per-artist N  Maximum tracks per artist for recommend (default unlimited)
               --port N          HTTP port for serve (default 8080, 0 for ephemeral)
               --expect-events-sha256 HEX  Verify the event file for validate or evaluate
-              --expect-tracks-sha256 HEX  Verify the catalog for validate, serve, recommend, or evaluate
+              --expect-tracks-sha256 HEX  Verify the catalog before using it
               --expect-feedback-sha256 HEX  Require this checksum for --feedback in validate, serve, or recommend
               --expect-history-sha256 HEX  Verify aggregate history for validate, serve, recommend, or evaluate
               --tracks FILE     Track catalog (default examples/tracks.tsv)
@@ -155,7 +155,7 @@ public final class Main {
                     }
                     value = args[next++];
                 }
-                if (feedbackTrack != null && !option.equals("--tracks") && !option.equals("--feedback")) {
+                if (feedbackTrack != null && !Set.of("--tracks", "--feedback", "--expect-tracks-sha256").contains(option)) {
                     throw new IllegalArgumentException("Unsupported " + args[0] + " option: " + option);
                 }
                 if (validate && !Set.of("--tracks", "--listens", "--feedback", "--events", "--format",
@@ -194,9 +194,6 @@ public final class Main {
                         expectedDigests.put(option, parseSha256(option, value));
                     }
                     case "--expect-tracks-sha256", "--expect-history-sha256" -> {
-                        if (!Set.of("validate", "serve", "recommend", "evaluate").contains(args[0])) {
-                            throw new IllegalArgumentException(option + " requires validate, serve, recommend, or evaluate");
-                        }
                         expectedDigests.put(option, parseSha256(option, value));
                     }
                     case "--expect-feedback-sha256" -> {
@@ -263,7 +260,7 @@ public final class Main {
 
             if (feedbackTrack != null) {
                 if (feedback == null) throw new IllegalArgumentException(args[0] + " requires --feedback FILE");
-                var catalog = MusicData.loadCatalog(tracks);
+                var catalog = MusicData.loadCatalog(tracks, expectedTracks);
                 try {
                     MusicData.setTrackHidden(feedback, user, feedbackTrack, catalog, args[0].equals("hide"));
                 } catch (IOException e) {
