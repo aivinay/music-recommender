@@ -11,6 +11,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
@@ -223,7 +224,17 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         if (catalog.stream().noneMatch(track -> track.id().equals(trackId))) {
             throw new IllegalArgumentException("Unknown track ID '" + trackId + "'");
         }
-        rejectDirectory(feedback);
+        try {
+            var attributes = Files.readAttributes(feedback, BasicFileAttributes.class);
+            if (attributes.isDirectory()) {
+                throw new IOException(feedback + ": expected a TSV file, found a directory");
+            }
+            if (!attributes.isRegularFile()) {
+                throw new IOException(feedback + ": feedback updates require a regular file");
+            }
+        } catch (NoSuchFileException absent) {
+            // A first hide can initialize a missing feedback file.
+        }
         Path target = feedback.toAbsolutePath();
         if (Files.isSymbolicLink(target)) target = target.toRealPath();
         Path lock = target.resolveSibling(target.getFileName() + ".lock");

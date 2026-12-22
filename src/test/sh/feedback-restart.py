@@ -73,6 +73,21 @@ def check_snapshot(port, track, exclusions):
     assert f"music_feedback_exclusions {exclusions}" in metrics, metrics
 
 
+with tempfile.TemporaryDirectory() as directory:
+    pipe = Path(directory) / "feedback.fifo"
+    os.mkfifo(pipe)
+    alias = pipe.with_suffix(".link")
+    alias.symlink_to(pipe)
+    for action in ("hide", "unhide"):
+        for target in (pipe, alias):
+            result = subprocess.run([*command, action, "maya", "t03", "--feedback", target],
+                                    capture_output=True, text=True, timeout=5)
+            assert result.returncode == 1 and not result.stdout, result
+            assert str(target) in result.stderr and "regular file" in result.stderr, result.stderr
+            assert pipe.is_fifo() and alias.is_symlink()
+            assert set(pipe.parent.iterdir()) == {pipe, alias}
+
+
 # A stale catalog must fail before the feedback writer opens its target or lock.
 with tempfile.TemporaryDirectory() as directory:
     target = Path(directory) / "feedback.tsv"
