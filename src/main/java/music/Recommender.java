@@ -205,12 +205,19 @@ public final class Recommender {
 
     private Recommendation explainPeerPick(Recommendation pick, String user, Map<String, Double> profile,
                                            Set<String> favorites) {
+        String source = profile.size() == 1 ? profile.keySet().iterator().next()
+                : strongestPeerSource(pick.track().id(), user, profile);
+        if (source == null || !favorites.contains(source)) return pick;
+        return new Recommendation(pick.track(), pick.score(), "Played by listeners who also played " + catalog.get(source).title());
+    }
+
+    private String strongestPeerSource(String candidateId, String user, Map<String, Double> profile) {
         // Decompose the peer score numerator by shared track. The denominator is common to all sources.
         Map<String, Double> contributions = new TreeMap<>();
         for (var entry : listeners.entrySet()) {
             if (entry.getKey().equals(user)) continue;
             var neighbor = entry.getValue();
-            Double candidateWeight = neighbor.get(pick.track().id());
+            Double candidateWeight = neighbor.get(candidateId);
             if (candidateWeight == null) continue;
             boolean profileIsSmaller = profile.size() <= neighbor.size();
             var smaller = profileIsSmaller ? profile : neighbor;
@@ -230,8 +237,7 @@ public final class Recommender {
                 source = contribution.getKey();
             }
         }
-        if (source == null || !favorites.contains(source)) return pick;
-        return new Recommendation(pick.track(), pick.score(), "Played by listeners who also played " + catalog.get(source).title());
+        return source;
     }
 
     private List<Recommendation> selectRanked(List<Recommendation> candidates, int limit,
