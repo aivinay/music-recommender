@@ -146,6 +146,10 @@ else:
                 reference.write_text(saved)
                 check("", ready, version, diagnostic, ranking=body, reference=reference)
             reference.write_text(valid)
+            for status in (404, 503):
+                check("/recommendations?user=maya&limit=3", ready, version,
+                      f"Expected HTTP 200 from /recommendations, got {status}",
+                      ranking=valid, reference=reference, http_status=status)
             for ranking_type, diagnostic in [
                 ("Application/JSON; charset=utf-8", ""),
                 ("text/plain", "Expected application/json from /recommendations, got text/plain"),

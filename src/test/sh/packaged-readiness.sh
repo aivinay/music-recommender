@@ -116,11 +116,11 @@ if actual != expected:
     sys.exit(f"Packaged HTTP revision {actual!r} differs from expected revision {expected!r}")
 ' "$expected_revision" < "$body"
             if (( $# >= 4 )); then
-                metadata=$(curl --noproxy '*' -fsS --max-time 3 -o "$body" -w '%{http_code} %{content_type}' \
+                metadata=$(curl --noproxy '*' -sS --max-time 3 -o "$body" -w '%{http_code} %{content_type}' \
                     "http://127.0.0.1:$port/recommendations?user=maya&limit=3")
                 status=${metadata%% *}
                 if [[ $status != 200 ]]; then
-                    echo "Expected HTTP 200 for Maya's recommendations" >&2
+                    echo "Expected HTTP 200 from /recommendations, got $status" >&2
                     exit 1
                 fi
                 require_json_type /recommendations "${metadata#* }"
