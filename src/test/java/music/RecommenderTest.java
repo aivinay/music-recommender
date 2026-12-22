@@ -17,6 +17,7 @@ public final class RecommenderTest {
         filtersPopularityRanking();
         usesTemporaryFavorites();
         explainsPeerFavorites();
+        explainsPeerFavoriteWithLargerHistory();
         ranksWithUnplayedSeeds();
         ranksWhenAllPlayedTracksAreHeard();
         ranksWithHiddenPeerCandidates();
@@ -75,6 +76,18 @@ public final class RecommenderTest {
         var returning = engine.recommend("returning", 1, 1, Set.of(), List.of("hit")).get(0);
         equal("peer", returning.track().id());
         equal("Played by listeners with similar taste", returning.reason());
+    }
+
+    private static void explainsPeerFavoriteWithLargerHistory() {
+        var engine = model(List.of(SEED, HIT, GENRE, PEER), List.of(
+                new Listening("fan", "seed", 4), new Listening("fan", "hit", 1),
+                new Listening("fan", "genre", 1), new Listening("neighbor", "seed", 1),
+                new Listening("neighbor", "peer", 1)));
+        var baseline = engine.recommend("fan", 1).get(0);
+        equal(PEER, baseline.track());
+        var seeded = engine.recommend("fan", 1, 1, Set.of(), List.of("seed")).get(0);
+        equal(new Recommender.Recommendation(PEER, baseline.score(),
+                "Played by listeners who also played Night Train"), seeded);
     }
 
     private static void ranksWithUnplayedSeeds() {

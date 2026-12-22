@@ -212,8 +212,11 @@ public final class Recommender {
             var neighbor = entry.getValue();
             Double candidateWeight = neighbor.get(pick.track().id());
             if (candidateWeight == null) continue;
-            for (var play : profile.entrySet()) {
-                Double sharedWeight = neighbor.get(play.getKey());
+            boolean profileIsSmaller = profile.size() <= neighbor.size();
+            var smaller = profileIsSmaller ? profile : neighbor;
+            var larger = profileIsSmaller ? neighbor : profile;
+            for (var play : smaller.entrySet()) {
+                Double sharedWeight = larger.get(play.getKey());
                 if (sharedWeight != null) {
                     contributions.merge(play.getKey(), play.getValue() * sharedWeight * candidateWeight, Double::sum);
                 }
