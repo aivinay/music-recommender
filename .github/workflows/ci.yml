@@ -108,3 +108,16 @@ jobs:
               ($saved | length) == 1 and ($actual | length) == 1 and
               ($saved[0] | type) == "object" and $saved == $actual'
           done
+      - name: Hide and restore a track in the downloaded demo
+        run: |
+          state=$(mktemp -d)
+          trap 'rm -rf "$state"' EXIT
+          feedback="$state/feedback.tsv"
+          java -jar music-recommender.jar hide maya t03 --feedback "$feedback"
+          java -jar music-recommender.jar recommend maya --limit 3 --feedback "$feedback" --format json > "$state/hidden.json"
+          jq -es 'length == 1 and ([.[0].recommendations[].id] == ["t10","t14","t04"])' "$state/hidden.json"
+
+          java -jar music-recommender.jar unhide maya t03 --feedback "$feedback"
+          java -jar music-recommender.jar recommend maya --limit 3 --feedback "$feedback" --format json > "$state/restored.json"
+          jq -es --slurpfile saved reports/maya.json 'length == 1 and (.[0] | type) == "object" and . == $saved' "$state/restored.json"
+          sha256sum --strict -c music-recommender.jar.sha256
