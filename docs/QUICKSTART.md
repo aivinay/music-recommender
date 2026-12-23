@@ -92,30 +92,34 @@ bash packaged-readiness.sh java music-recommender.jar "$expected_sha" reports/ma
 
 ## Reproduce the evaluation reports
 
-Both evaluations compare personalized recommendations with a popularity ranking at a limit of three tracks. From the extracted directory, define this helper to compare each JSON result with its bundled reference. It requires jq and reads the reference file without modifying it.
+Both evaluations compare personalized recommendations with a popularity ranking at a limit of three tracks. In a POSIX shell in the extracted directory, define this helper. It runs the evaluation, checks its exit status, and uses jq to compare the complete JSON report with the bundled reference.
 
 ```sh
-matches_report() {
-    jq -es --slurpfile reference "$1" 'length == 1 and . == $reference'
-}
+compare_evaluation() (
+    reference=$1
+    shift
+    report=$(mktemp) || exit $?
+    trap 'rm -f "$report"' 0
+    trap 'exit 1' HUP INT TERM
+    java -jar music-recommender.jar evaluate --limit 3 --format json "$@" > "$report" || exit $?
+    jq -es --slurpfile saved "$reference" 'length == 1 and (.[0] | type) == "object" and . == $saved' "$report"
+)
 ```
 
-The aggregate evaluation holds out one known track per eligible listener and measures whether the ranking recovers it. Compare the result with `reports/aggregate.json`:
+The aggregate evaluation holds out one known track per eligible listener and measures whether the ranking recovers it.
 
 ```sh
-java -jar music-recommender.jar evaluate --limit 3 --format json |
-    matches_report reports/aggregate.json
+compare_evaluation reports/aggregate.json
 ```
 
-The chronological evaluation trains on plays before midnight UTC on January 1, 2026. It measures whether the ranking predicts each eligible listener’s first new track at or after that cutoff. Compare the result with `reports/chronological.json`:
+The chronological evaluation predicts each eligible listener’s first new track at or after midnight UTC on January 1, 2026, using earlier plays for training.
 
 ```sh
-java -jar music-recommender.jar evaluate --limit 3 --format json \
-    --events examples/chronological-plays.tsv --cutoff 2026-01-01T00:00:00Z |
-    matches_report reports/chronological.json
+compare_evaluation reports/chronological.json \
+    --events examples/chronological-plays.tsv --cutoff 2026-01-01T00:00:00Z
 ```
 
-Each comparison prints `true` and exits successfully when the result matches.
+Each comparison prints `true` when the evaluation succeeds and its report matches. If Java fails, the helper returns Java’s exit status and leaves its diagnostic on stderr.
 
 ## Choose a cutoff for your event file
 
