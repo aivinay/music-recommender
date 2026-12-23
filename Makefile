@@ -23,7 +23,7 @@ build:
 	$(JAR) --create --date=2000-01-01T00:00:00Z --manifest build/manifest.mf --file $(ARTIFACT) --main-class music.Main -C build/classes .
 
 # Python integration checks use assert for their pass/fail conditions.
-test: private export PYTHONOPTIMIZE := 0
+test: private override export PYTHONOPTIMIZE := 0
 test: build
 	rm -rf build/benchmark-classes
 	mkdir -p build/benchmark-classes
