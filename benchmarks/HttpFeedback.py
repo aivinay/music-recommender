@@ -28,6 +28,24 @@ def startup_port(server):
     return int(match[1])
 
 
+def fetch_ranking(conn, user, limit):
+    conn.request("GET", f"/recommendations?user={user}&limit={limit}")
+    response = conn.getresponse()
+    return response.status, response.read()
+
+
+def check_ids(body, user, expected_ids):
+    try:
+        picks = json.loads(body)["recommendations"]
+        if not isinstance(picks, list):
+            raise TypeError
+        ids = [pick["id"] for pick in picks]
+    except (ValueError, TypeError, KeyError):
+        raise SystemExit(f"{user}: invalid recommendation response")
+    if ids != expected_ids:
+        raise SystemExit(f"{user}: expected recommendation IDs {expected_ids}, got {ids}")
+
+
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
     tracks, listens, feedback = (root / name for name in ("tracks.tsv", "listens.tsv", "feedback.tsv"))
@@ -44,6 +62,17 @@ with tempfile.TemporaryDirectory() as directory:
         raise SystemExit(f"Could not start Java: {error}")
     try:
         port = startup_port(server)
+        # The timed limit=1 requests return the same track with or without feedback.
+        for user, expected_ids in (("unfiltered", ["00000", "00001"]), ("filtered", ["00000"])):
+            conn = HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                status, body = fetch_ranking(conn, user, 2)
+            finally:
+                conn.close()
+            if status != 200:
+                raise SystemExit(f"{user}: expected HTTP 200, got {status}")
+            check_ids(body, user, expected_ids)
+
         timings = {"unfiltered": [], "filtered": []}
         expected = None
         for iteration in range(45):
@@ -51,22 +80,14 @@ with tempfile.TemporaryDirectory() as directory:
                 conn = HTTPConnection("127.0.0.1", port, timeout=5)
                 try:
                     start = perf_counter_ns()
-                    conn.request("GET", f"/recommendations?user={user}&limit=1")
-                    response = conn.getresponse()
-                    body = response.read()
+                    status, body = fetch_ranking(conn, user, 1)
                     elapsed = perf_counter_ns() - start
                 finally:
                     conn.close()
-                if response.status != 200:
-                    raise SystemExit(f"{user}: expected HTTP 200, got {response.status}")
+                if status != 200:
+                    raise SystemExit(f"{user}: expected HTTP 200, got {status}")
                 if expected is None:
-                    try:
-                        picks = json.loads(body)["recommendations"]
-                    except (ValueError, TypeError, KeyError):
-                        raise SystemExit(f"{user}: invalid recommendation response")
-                    if (not isinstance(picks, list) or len(picks) != 1
-                            or not isinstance(picks[0], dict) or picks[0].get("id") != "00000"):
-                        raise SystemExit(f"{user}: expected one recommendation with ID 00000")
+                    check_ids(body, user, ["00000"])
                     expected = body
                 elif body != expected:
                     raise SystemExit(f"{user}: response differs from the initial unfiltered ranking")
