@@ -26,14 +26,15 @@ Maya’s top three tracks start as `t03`, `t10`, and `t14`. From the extracted d
     state=$(mktemp -d)
     trap 'rm -rf "$state"' EXIT
     feedback="$state/feedback.tsv"
+    report="$state/ranking.json"
 
     java -jar music-recommender.jar hide maya t03 --feedback "$feedback"
-    java -jar music-recommender.jar recommend maya --limit 3 --feedback "$feedback" --format json |
-        jq -c '[.recommendations[].id]'
+    java -jar music-recommender.jar recommend maya --limit 3 --feedback "$feedback" --format json > "$report"
+    jq -c '[.recommendations[].id]' "$report"
 
     java -jar music-recommender.jar unhide maya t03 --feedback "$feedback"
-    java -jar music-recommender.jar recommend maya --limit 3 --feedback "$feedback" --format json |
-        jq -es --slurpfile original reports/maya.json 'length == 1 and . == $original'
+    java -jar music-recommender.jar recommend maya --limit 3 --feedback "$feedback" --format json > "$report"
+    jq -es --slurpfile original reports/maya.json 'length == 1 and . == $original' "$report"
 )
 ```
 
