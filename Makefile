@@ -14,6 +14,7 @@ ARTIFACT := build/music-recommender.jar
 .PHONY: build test clean
 
 build:
+	@test -n "$$REVISION" || { echo "REVISION is empty. Unset it for automatic detection or supply a revision." >&2; exit 1; }
 	mkdir -p build
 	rm -rf build/classes
 	mkdir -p build/classes
