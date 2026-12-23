@@ -65,6 +65,10 @@ record DiscoverySplit(List<Listening> training, Map<String, String> targets,
             int missingTraining = 0;
             int missingDiscovery = 0;
             for (var listener : listeners.entrySet()) {
+                if (!listener.getValue().trained) {
+                    missingTraining++;
+                    continue;
+                }
                 String target = null;
                 Instant earliest = null;
                 // Ascending track IDs break ties between discoveries at the same instant.
@@ -77,8 +81,7 @@ record DiscoverySplit(List<Listening> training, Map<String, String> targets,
                         target = track.getKey();
                     }
                 }
-                if (!listener.getValue().trained) missingTraining++;
-                else if (target == null) missingDiscovery++;
+                if (target == null) missingDiscovery++;
                 else targets.put(listener.getKey(), target);
             }
             return new DiscoverySplit(List.copyOf(training), Collections.unmodifiableMap(targets),
