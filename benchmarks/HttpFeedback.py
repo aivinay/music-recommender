@@ -76,7 +76,8 @@ with tempfile.TemporaryDirectory() as directory:
         timings = {"unfiltered": [], "filtered": []}
         expected = None
         for iteration in range(45):
-            for user, samples in timings.items():
+            users = ("unfiltered", "filtered") if iteration % 2 == 0 else ("filtered", "unfiltered")
+            for user in users:
                 conn = HTTPConnection("127.0.0.1", port, timeout=5)
                 try:
                     start = perf_counter_ns()
@@ -92,7 +93,7 @@ with tempfile.TemporaryDirectory() as directory:
                 elif body != expected:
                     raise SystemExit(f"{user}: response differs from the initial unfiltered ranking")
                 if iteration >= 15:
-                    samples.append(elapsed)
+                    timings[user].append(elapsed)
         for user, samples in timings.items():
             print(f"{user}: median {median(samples) / 1e6:.3f} ms per request")
     finally:
