@@ -328,6 +328,26 @@ java -jar build/music-recommender.jar serve --port 8080 --feedback example-feedb
 
 From another terminal, run `curl -fsS 'http://127.0.0.1:8080/recommendations?user=maya&limit=5'`. The server reads the feedback file at startup and applies only the requested listener’s exclusions. Restart it after changing the file to load the new feedback.
 
+### Measure HTTP request time with feedback exclusions
+
+From the repository root, use JDK 17 or newer, GNU Make, and Python 3 to run the benchmark:
+
+```sh
+make build
+python3 benchmarks/HttpFeedback.py
+```
+
+The script starts a loopback server with a temporary catalog of 20,001 tracks and an empty listening history. The `filtered` listener has hidden every track except `00000`. Before timing, the script requests two recommendations. It checks that `unfiltered` receives `00000` and `00001`, and that `filtered` receives only `00000`. The timed requests ask for one track, so both listeners receive the same ranking.
+
+After 15 warmup requests per listener, the script prints two lines:
+
+```text
+unfiltered: median ... ms per request
+filtered: median ... ms per request
+```
+
+Each median covers 30 requests for that listener. Elapsed time includes establishing the loopback connection, serving the ranking, and reading the full response body. Use the medians to compare end-to-end request times on the same machine. They do not isolate model latency or define a pass/fail threshold.
+
 ## Ranking
 
 The engine excludes tracks the listener has already played. For each remaining track it computes a weighted sum. The explanation names the largest contribution.
