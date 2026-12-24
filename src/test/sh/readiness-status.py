@@ -20,13 +20,14 @@ class Handler(BaseHTTPRequestHandler):
             elif os.environ["STARTUP"] == "disconnect":
                 return
         self.send_response(status)
-        types = {"/ready": os.environ["READY_TYPE"], "/version": os.environ["VERSION_TYPE"],
+        types = {"/ready": os.environ["READY_TYPE"], "/version": os.environ["VERSION_TYPE"], "/metrics": os.environ["METRICS_TYPE"],
                  "/recommendations?user=maya&limit=3": os.environ["RANKING_TYPE"]}
         if types[self.path]:
             self.send_header("Content-Type", types[self.path])
         self.end_headers()
         bodies = {"/ready": os.environ["READY_BODY"].encode(), "/version": os.environ["VERSION_BODY"].encode()}
         bodies["/recommendations?user=maya&limit=3"] = os.environ.get("RANKING_BODY", "").encode()
+        bodies["/metrics"] = os.environ["METRICS_BODY"].encode()
         self.wfile.write(bodies[self.path])
 
 
@@ -55,7 +56,7 @@ if sys.argv[1:2] == ["-jar"]:
         print(f"Listening on http://127.0.0.1:{server.server_port}", flush=True)
         server.serve_forever()
 else:
-    usage = "Usage: bash packaged-readiness.sh JAVA JAR [EXPECTED_REVISION [RANKING_REPORT]]"
+    usage = "Usage: bash packaged-readiness.sh JAVA JAR [EXPECTED_REVISION [RANKING_REPORT [--demo-metrics]]]"
     for args in ([], ["missing-java"], ["missing-java", "demo.jar", "revision", "report.json", "extra"]):
         run = subprocess.run(["bash", "src/test/sh/packaged-readiness.sh", *args],
                              capture_output=True, text=True, timeout=5)
@@ -83,12 +84,13 @@ else:
         ]
         def check(path, body, version_body, diagnostic, startup="normal", ranking="", reference=None,
                   ranking_type="application/json", implicit_revision=False,
-                  ready_type="application/json", version_type="application/json", http_status=302):
+                  ready_type="application/json", version_type="application/json", http_status=302, metrics=None, metrics_type="text/plain"):
             run = subprocess.run(
                 ["bash", "src/test/sh/packaged-readiness.sh", str(Path(__file__).resolve()), "fixture.jar",
                  *([] if implicit_revision else ["fixture"]),
-                 *([str(reference)] if reference is not None else [])],
+                 *([str(reference)] if reference is not None else []), *(["--demo-metrics"] if metrics is not None else [])],
                 env={**os.environ, "STATUS_PATH": path, "HTTP_STATUS": str(http_status), "READY_BODY": body, "VERSION_BODY": version_body,
+                     "METRICS_BODY": metrics or "", "METRICS_TYPE": metrics_type,
                      "PID_FILE": str(pid_file), "STARTUP": startup, "RANKING_BODY": ranking,
                      "READY_TYPE": ready_type, "VERSION_TYPE": version_type, "RANKING_TYPE": ranking_type, "TMPDIR": directory},
                 capture_output=True, text=True, timeout=20,
@@ -156,3 +158,16 @@ else:
                 ("", "Expected application/json from /recommendations, got (missing)"),
             ]:
                 check("", ready, version, diagnostic, ranking=valid, reference=reference, ranking_type=ranking_type)
+
+            gauges = "music_catalog_tracks 14\nmusic_listening_rows 24\n"
+            for metrics, diagnostic in [
+                (gauges, ""),
+                ("music_listening_rows 24\n", "Expected one sample 'music_catalog_tracks 14'"),
+                (gauges + "music_catalog_tracks 14\n", "Expected one sample 'music_catalog_tracks 14'"),
+                (gauges.replace("24", "23"), "Expected one sample 'music_listening_rows 24'"),
+            ]:
+                check("", ready, version, diagnostic, ranking=valid, reference=reference, metrics=metrics)
+            check("/metrics", ready, version, "Expected HTTP 200 from /metrics, got 302",
+                  ranking=valid, reference=reference, metrics=gauges)
+            check("", ready, version, "Expected text/plain from /metrics", ranking=valid,
+                  reference=reference, metrics=gauges, metrics_type="application/json")

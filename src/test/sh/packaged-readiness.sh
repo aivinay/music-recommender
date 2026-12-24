@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -eu
 
-if (( $# < 2 || $# > 4 )); then
-    echo "Usage: bash packaged-readiness.sh JAVA JAR [EXPECTED_REVISION [RANKING_REPORT]]" >&2
+if (( $# < 2 || $# > 5 )) || { (( $# == 5 )) && [[ $5 != --demo-metrics ]]; }; then
+    echo "Usage: bash packaged-readiness.sh JAVA JAR [EXPECTED_REVISION [RANKING_REPORT [--demo-metrics]]]" >&2
     exit 2
 fi
 
@@ -57,14 +57,14 @@ fi
 "$1" -jar "$2" serve --port 0 >>"$log" 2>&1 &
 child_pid=$!
 
-require_json_type() {
+require_media_type() {
     python3 -c '
 import sys
-endpoint, content_type = sys.argv[1:]
-if content_type.partition(";")[0].strip().lower() != "application/json":
+endpoint, expected, content_type = sys.argv[1:]
+if content_type.partition(";")[0].strip().lower() != expected:
     received = content_type or "(missing)"
-    sys.exit(f"Expected application/json from {endpoint}, got {received}")
-' "$1" "$2"
+    sys.exit(f"Expected {expected} from {endpoint}, got {received}")
+' "$1" "$2" "$3"
 }
 
 last_status=
@@ -83,7 +83,7 @@ while (( SECONDS < deadline )); do
                 echo "Expected HTTP 200 from /ready, got $status" >&2
                 exit 1
             fi
-            require_json_type /ready "${metadata#* }"
+            require_media_type /ready application/json "${metadata#* }"
             python3 -c '
 import json, sys
 try:
@@ -100,7 +100,7 @@ if members != (("status", "ready"),):
                 echo "Expected HTTP 200 from /version, got $status" >&2
                 exit 1
             fi
-            require_json_type /version "${metadata#* }"
+            require_media_type /version application/json "${metadata#* }"
             python3 -c '
 import json, sys
 try:
@@ -123,7 +123,7 @@ if actual != expected:
                     echo "Expected HTTP 200 from /recommendations, got $status" >&2
                     exit 1
                 fi
-                require_json_type /recommendations "${metadata#* }"
+                require_media_type /recommendations application/json "${metadata#* }"
                 python3 - "$body" "$4" <<'PY'
 import json
 import sys
@@ -160,6 +160,31 @@ expected = load_report(sys.argv[2], f"ranking reference {sys.argv[2]}")
 if actual != expected:
     sys.exit(f"HTTP recommendation report differs from {sys.argv[2]}")
 PY
+            fi
+            if (( $# == 5 )); then
+                metadata=$(curl --noproxy '*' -sS --max-time 3 -o "$body" -w '%{http_code} %{content_type}' "http://127.0.0.1:$port/metrics")
+                status=${metadata%% *}
+                if [[ $status != 200 ]]; then
+                    echo "Expected HTTP 200 from /metrics, got $status" >&2
+                    exit 1
+                fi
+                require_media_type /metrics text/plain "${metadata#* }"
+                python3 - "$body" <<'PYMETRICS'
+import sys
+
+expected = {"music_catalog_tracks": "14", "music_listening_rows": "24"}
+samples = {name: [] for name in expected}
+with open(sys.argv[1], encoding="utf-8") as stream:
+    for line in stream:
+        fields = line.split()
+        if fields:
+            name = fields[0].partition("{")[0]
+            if name in samples:
+                samples[name].append(fields)
+for name, value in expected.items():
+    if samples[name] != [[name, value]]:
+        sys.exit(f"Expected one sample '{name} {value}', got {samples[name]}")
+PYMETRICS
             fi
             if ! kill -TERM "$child_pid" 2>/dev/null; then
                 echo "Packaged server exited before the shutdown check" >&2
