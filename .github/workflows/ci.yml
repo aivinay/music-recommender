@@ -55,6 +55,9 @@ jobs:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: demo-package
     timeout-minutes: 10
     strategy:
       matrix:
@@ -67,11 +70,25 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: music-recommender
+          path: demo-package
       - name: Verify the downloaded JAR
         run: |
           required=(music-recommender.jar QUICKSTART.md packaged-readiness.sh build-info.txt
                     examples/{tracks,listens,chronological-plays}.tsv
                     reports/{maya,aggregate,chronological}.json)
+          python3 - "${required[@]}" music-recommender.jar.sha256 <<'PY'
+          from pathlib import Path
+          import sys
+
+          expected = set(sys.argv[1:])
+          actual = {str(path) for path in Path(".").rglob("*") if not path.is_dir() or path.is_symlink()}
+          if actual != expected:
+              for path in sorted(actual - expected):
+                  print(f"Unexpected package file: {path!r}", file=sys.stderr)
+              for path in sorted(expected - actual):
+                  print(f"Missing package file: {path!r}", file=sys.stderr)
+              sys.exit(1)
+          PY
           # Compare full filename lists so a duplicate cannot mask an omission.
           diff -u <(printf '%s\n' "${required[@]}" | LC_ALL=C sort) \
                   <(cut -c67- music-recommender.jar.sha256 | LC_ALL=C sort)
