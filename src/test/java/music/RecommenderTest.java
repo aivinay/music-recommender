@@ -24,6 +24,7 @@ public final class RecommenderTest {
         countsNeighborsWithOnlyExcludedTracks();
         personalizedTopKMatchesFullRanking();
         limitsTracksPerArtist();
+        cappedPersonalizedPicksMatchFullRanking();
         excludesHiddenTracks();
         combinesHistorySeedsAndHiddenTracks();
         matchesGenreAndArtist();
@@ -202,6 +203,22 @@ public final class RecommenderTest {
             } catch (IllegalArgumentException expected) {
                 // Only positive caps are supported.
             }
+        }
+    }
+
+    private static void cappedPersonalizedPicksMatchFullRanking() {
+        var tracks = List.of(SEED, HIT, new Track("a", "Early", "North", "Jazz"),
+                new Track("b", "Tied", "NORTH", "Jazz"), new Track("z", "Popular", "north", "Jazz"),
+                new Track("w", "Other artist", "West", "Folk"));
+        var engine = model(tracks, List.of(new Listening("me", "hit", 1),
+                new Listening("neighbor", "seed", 1), new Listening("neighbor", "z", 2)));
+        var seeds = List.of("seed");
+        for (var hidden : List.of(Set.<String>of(), Set.of("z"))) {
+            var full = engine.recommend("me", tracks.size(), Integer.MAX_VALUE, hidden, seeds);
+            equal(hidden.isEmpty() ? List.of("z", "a", "b", "w") : List.of("a", "b", "w"), ids(full));
+            // Only the top North track survives the cap. Compare the score and explanation as well as the ID.
+            equal(List.of(full.get(0), full.get(full.size() - 1)),
+                    engine.recommend("me", 2, 1, hidden, seeds));
         }
     }
 
