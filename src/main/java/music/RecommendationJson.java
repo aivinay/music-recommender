@@ -1,38 +1,55 @@
 package music;
 
 import java.util.List;
-import java.util.StringJoiner;
 
 final class RecommendationJson {
     private RecommendationJson() {}
 
     static String encode(List<Recommender.Recommendation> picks) {
-        var result = new StringJoiner(",", "{\"recommendations\":[", "]}");
+        // Field names and punctuation alone take over 64 characters per pick.
+        // Limit the initial reservation to about one million characters for very large lists.
+        var result = new StringBuilder(21 + 64 * Math.min(picks.size(), 16_384));
+        result.append("{\"recommendations\":[");
+        boolean first = true;
         for (var pick : picks) {
+            if (!first) result.append(',');
+            first = false;
             Track track = pick.track();
-            result.add("{\"id\":" + quote(track.id()) + ",\"title\":" + quote(track.title())
-                    + ",\"artist\":" + quote(track.artist()) + ",\"genre\":" + quote(track.genre())
-                    + ",\"score\":" + pick.score() + ",\"explanation\":" + quote(pick.reason()) + "}");
+            result.append("{\"id\":");
+            appendQuoted(result, track.id());
+            result.append(",\"title\":");
+            appendQuoted(result, track.title());
+            result.append(",\"artist\":");
+            appendQuoted(result, track.artist());
+            result.append(",\"genre\":");
+            appendQuoted(result, track.genre());
+            result.append(",\"score\":").append(pick.score()).append(",\"explanation\":");
+            appendQuoted(result, pick.reason());
+            result.append('}');
         }
-        return result.toString();
+        return result.append("]}").toString();
     }
 
     static String quote(String value) {
-        for (int i = 0; i < value.length(); i++) {
-            char ch = value.charAt(i);
-            if (ch == '"' || ch == '\\' || ch < 0x20) return quoteEscaped(value, i);
-        }
-        return '"' + value + '"';
+        var result = new StringBuilder();
+        appendQuoted(result, value);
+        return result.toString();
     }
 
-    private static String quoteEscaped(String value, int firstEscape) {
-        var result = new StringBuilder().append('"').append(value, 0, firstEscape);
-        for (int i = firstEscape; i < value.length(); i++) {
+    private static void appendQuoted(StringBuilder result, String value) {
+        result.append('"');
+        int start = 0;
+        for (int i = 0; i < value.length(); i++) {
             char ch = value.charAt(i);
-            if (ch == '"' || ch == '\\') result.append('\\');
-            if (ch < 0x20) result.append(String.format("\\u%04x", (int) ch));
-            else result.append(ch);
+            if (ch >= 0x20 && ch != '"' && ch != '\\') continue;
+            result.append(value, start, i);
+            if (ch < 0x20) {
+                result.append("\\u00").append(Character.forDigit(ch >> 4, 16)).append(Character.forDigit(ch & 15, 16));
+            } else {
+                result.append('\\').append(ch);
+            }
+            start = i + 1;
         }
-        return result.append('"').toString();
+        result.append(value, start, value.length()).append('"');
     }
 }
