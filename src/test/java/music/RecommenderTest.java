@@ -149,6 +149,14 @@ public final class RecommenderTest {
                 new Listening("a", "hit", 6)));
         var result = engine.recommend("new", 4);
         equal(List.of("seed", "hit", "genre", "peer"), ids(result));
+        var oversized = engine.recommend("another", Integer.MAX_VALUE, 4);
+        equal(true, result == oversized);
+        try {
+            result.remove(0);
+            throw new AssertionError("Modified the cached popularity ranking");
+        } catch (UnsupportedOperationException expected) {
+            equal(List.of("seed", "hit", "genre", "peer"), ids(oversized));
+        }
         close(1.0, result.get(0).score());
         close(Math.log1p(6) / Math.log1p(7), result.get(1).score());
         close(0.0, result.get(2).score());

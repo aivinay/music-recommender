@@ -292,8 +292,10 @@ public final class Recommender {
     }
 
     private List<Recommendation> selectPopularityRanking(int limit, int maxPerArtist, Set<String> hiddenTrackIds) {
-        if (hiddenTrackIds.isEmpty() && maxPerArtist >= limit) {
-            return List.copyOf(popularityRanking.subList(0, Math.min(limit, popularityRanking.size())));
+        int resultSize = Math.min(limit, popularityRanking.size());
+        if (hiddenTrackIds.isEmpty() && maxPerArtist >= resultSize) {
+            if (resultSize == popularityRanking.size()) return popularityRanking;
+            return List.copyOf(popularityRanking.subList(0, resultSize));
         }
         Map<String, Integer> selectedByArtist = new HashMap<>();
         int remainingArtists = lastRankedTrackByArtist.size();
