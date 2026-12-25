@@ -44,6 +44,27 @@ For persistent feedback, keep `feedback.tsv` and its sibling `feedback.tsv.lock`
 
 Give the writer access to create files in the containing directory and rename them there. It writes the updated TSV to a temporary file in that directory, then atomically replaces `feedback.tsv`.
 
+### Diagnose a rejected feedback file
+
+Run this example from the extracted demo directory. It creates a temporary feedback file with two identical rows, validates it against the bundled catalog, then adds an invalid row.
+
+```sh
+(
+    set -eu
+    state=$(mktemp -d)
+    trap 'rm -rf "$state"' EXIT
+    feedback="$state/feedback.tsv"
+    printf 'user_id\ttrack_id\nmaya\tt03\nmaya\tt03\n' > "$feedback"
+    java -jar music-recommender.jar validate --feedback "$feedback" \
+        --feedback-count --feedback-exclusions --format json
+
+    printf 'maya\tmissing-track\n' >> "$feedback"
+    java -jar music-recommender.jar hide maya t03 --feedback "$feedback"
+)
+```
+
+The validation report shows `feedbackRows` of 2 and `feedbackExclusions` of 1. Both rows hide the same track for the same listener. The final command exits 1 even though Maya already hid `t03`: a repeated hide checks every feedback row before it can succeed. The diagnostic ends with `feedback.tsv:4: Unknown track ID 'missing-track'`. For your own file, inspect the reported line (the header is line 1), check its track ID against the catalog, and rerun validation after correcting it.
+
 ## Validate listening history before serving it
 
 From the extracted directory, check the listening history against the catalog. To check your own history, replace the path after `--listens`.
