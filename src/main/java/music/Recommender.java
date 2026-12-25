@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /** An in-memory recommender for a snapshot of a music catalog and listening history. */
 public final class Recommender {
@@ -159,7 +160,7 @@ public final class Recommender {
 
         Map<String, Double> peers = peerSupport(userId, heard, hiddenTrackIds);
         List<Recommendation> candidates = new ArrayList<>();
-        // With a binding artist cap, a lower-ranked track can still fill the result.
+        CappedRanking capped = maxPerArtist < limit ? new CappedRanking(limit, maxPerArtist) : null;
         PriorityQueue<Recommendation> top = maxPerArtist >= limit && limit < catalog.size()
                 ? new PriorityQueue<>(RANK_ORDER.reversed()) : null;
         for (Track track : catalog.values()) {
@@ -174,6 +175,7 @@ public final class Recommender {
             double artist = ARTIST_WEIGHT * artists.getOrDefault(artistKey, ZERO_SCORE);
             double baseline = POPULARITY_WEIGHT * popular;
             double score = peer + genre + artist + baseline;
+            if (capped != null && !capped.makeRoom(artistKey, score)) continue;
             if (top != null && top.size() == limit) {
                 // The catalog iterates in ascending ID order, so an equal score loses the tie.
                 if (Double.compare(score, top.element().score()) <= 0) continue;
@@ -182,15 +184,59 @@ public final class Recommender {
             String reason = strongestReason(track, peer, genre, artist, baseline, favorites,
                     genreSources.get(genreKey), artistSources.get(artistKey));
             var pick = new Recommendation(track, score, reason);
-            if (top == null) candidates.add(pick);
-            else top.add(pick);
+            if (capped != null) capped.add(artistKey, pick);
+            else if (top != null) top.add(pick);
+            else candidates.add(pick);
         }
         if (top != null) candidates.addAll(top);
-        candidates.sort(RANK_ORDER);
-        var selected = selectRanked(candidates, limit, maxPerArtist, Set.of());
+        List<Recommendation> selected;
+        if (capped != null) {
+            selected = List.copyOf(capped.ranked);
+        } else {
+            candidates.sort(RANK_ORDER);
+            selected = List.copyOf(candidates);
+        }
         if (favorites.isEmpty()) return selected;
         return selected.stream().map(pick -> pick.reason().equals(PEER_REASON)
                 ? explainPeerPick(pick, userId, heard, favorites) : pick).toList();
+    }
+
+    private final class CappedRanking {
+        private final int limit;
+        private final int maxPerArtist;
+        private final TreeSet<Recommendation> ranked = new TreeSet<>(RANK_ORDER);
+        private final Map<String, PriorityQueue<Recommendation>> byArtist = new HashMap<>();
+
+        CappedRanking(int limit, int maxPerArtist) {
+            this.limit = limit;
+            this.maxPerArtist = maxPerArtist;
+        }
+
+        boolean makeRoom(String artist, double score) {
+            var group = byArtist.get(artist);
+            Recommendation worst;
+            if (group != null && group.size() == maxPerArtist) {
+                // Only a replacement within this artist can respect the cap.
+                worst = group.element();
+            } else if (ranked.size() == limit) {
+                worst = ranked.last();
+                artist = normalizedLabels.get(worst.track().artist());
+                group = byArtist.get(artist);
+            } else {
+                return true;
+            }
+            // Tracks arrive in ascending ID order, so a later equal score cannot win.
+            if (Double.compare(score, worst.score()) <= 0) return false;
+            ranked.remove(worst);
+            group.remove(); // The global worst is also its artist's worst.
+            if (group.isEmpty()) byArtist.remove(artist);
+            return true;
+        }
+
+        void add(String artist, Recommendation pick) {
+            ranked.add(pick);
+            byArtist.computeIfAbsent(artist, key -> new PriorityQueue<>(1, RANK_ORDER.reversed())).add(pick);
+        }
     }
 
     private boolean allTracksExcluded(Set<String> heard, Set<String> hidden) {
