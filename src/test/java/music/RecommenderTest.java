@@ -15,6 +15,7 @@ public final class RecommenderTest {
     public static void main(String[] args) {
         ranksForNewListeners();
         filtersPopularityRanking();
+        exhaustsColdStartArtistsOnce();
         usesTemporaryFavorites();
         explainsPeerFavorites();
         explainsPeerFavoriteWithLargerHistory();
@@ -165,6 +166,16 @@ public final class RecommenderTest {
                 new Recommender.Recommendation(GENRE, 0, "Explore an unplayed catalog track"),
                 new Recommender.Recommendation(PEER, 0, "Explore an unplayed catalog track")), filtered);
         equal(List.of("hit", "artist", "seed"), ids(engine.recommend("another", 3)));
+    }
+
+    private static void exhaustsColdStartArtistsOnce() {
+        var tracks = List.of(new Track("a", "A", "North", "Jazz"), new Track("b", "B", "NORTH", "Jazz"),
+                new Track("c", "C", "West", "Jazz"), new Track("d", "D", "East", "Jazz"));
+        var engine = model(tracks, List.of());
+        var full = engine.recommend("new", tracks.size());
+        // North fills on a, its final track b is skipped, and West's only track is hidden.
+        equal(List.of(full.get(0), full.get(3)), engine.recommend("new", 5, 1, Set.of("c")));
+        equal(full, engine.recommend("new", Integer.MAX_VALUE, Integer.MAX_VALUE - 1));
     }
 
     private static void personalizedTopKMatchesFullRanking() {

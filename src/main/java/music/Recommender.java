@@ -32,6 +32,7 @@ public final class Recommender {
     private final Map<String, Double> popularity = new HashMap<>();
 
     private final List<Recommendation> popularityRanking;
+    private final Map<String, Track> lastRankedTrackByArtist = new HashMap<>();
     private final int listeningRows;
     private final long historyPlays;
 
@@ -87,6 +88,10 @@ public final class Recommender {
             double score = popularity.getOrDefault(track.id(), ZERO_SCORE);
             return new Recommendation(track, score, popularityReason(score));
         }).sorted(RANK_ORDER).toList();
+        for (var pick : popularityRanking) {
+            Track track = pick.track();
+            lastRankedTrackByArtist.put(normalizedLabels.get(track.artist()), track);
+        }
     }
 
     /** Returns at most limit unheard tracks, in descending score order with ties broken by ID. */
@@ -135,7 +140,7 @@ public final class Recommender {
         Map<String, Double> heard = profileWithSeeds(userId, seedTrackIds);
         if (allTracksExcluded(heard.keySet(), hiddenTrackIds)) return List.of();
         if (heard.isEmpty()) {
-            return selectRanked(popularityRanking, limit, maxPerArtist, hiddenTrackIds);
+            return selectPopularityRanking(limit, maxPerArtist, hiddenTrackIds);
         }
         Map<String, Double> artists = new HashMap<>();
         Map<String, Double> genres = new HashMap<>();
@@ -286,23 +291,26 @@ public final class Recommender {
         return source;
     }
 
-    private List<Recommendation> selectRanked(List<Recommendation> candidates, int limit,
-                                              int maxPerArtist, Set<String> hiddenTrackIds) {
+    private List<Recommendation> selectPopularityRanking(int limit, int maxPerArtist, Set<String> hiddenTrackIds) {
         if (hiddenTrackIds.isEmpty() && maxPerArtist >= limit) {
-            return List.copyOf(candidates.subList(0, Math.min(limit, candidates.size())));
+            return List.copyOf(popularityRanking.subList(0, Math.min(limit, popularityRanking.size())));
         }
         Map<String, Integer> selectedByArtist = new HashMap<>();
+        int remainingArtists = lastRankedTrackByArtist.size();
         List<Recommendation> selected = new ArrayList<>();
-        for (Recommendation candidate : candidates) {
-            if (hiddenTrackIds.contains(candidate.track().id())) continue;
+        for (Recommendation candidate : popularityRanking) {
+            Track track = candidate.track();
+            boolean visible = !hiddenTrackIds.contains(track.id());
             if (maxPerArtist < limit) {
-                String artist = normalizedLabels.get(candidate.track().artist());
+                String artist = normalizedLabels.get(track.artist());
                 int count = selectedByArtist.getOrDefault(artist, 0);
-                if (count >= maxPerArtist) continue;
-                selectedByArtist.put(artist, count + 1);
+                if (count == maxPerArtist) continue;
+                if (visible) selectedByArtist.put(artist, ++count);
+                // An artist can contribute no more picks once full or past its last ranked track.
+                if (count == maxPerArtist || track.equals(lastRankedTrackByArtist.get(artist))) remainingArtists--;
             }
-            selected.add(candidate);
-            if (selected.size() == limit) break;
+            if (visible) selected.add(candidate);
+            if (selected.size() == limit || remainingArtists == 0) break;
         }
         return List.copyOf(selected);
     }
