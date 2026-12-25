@@ -154,7 +154,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     /** Reads hidden tracks for one listener from a shared feedback table. */
     static Set<String> loadHiddenTracks(Path feedback, String userId, List<Track> catalog, String expectedSha256) throws IOException {
         Set<String> hidden = new HashSet<>();
-        forEachFeedback(feedback, catalog, row -> {
+        forEachFeedback(feedback, feedbackTrackIds(catalog), row -> {
             if (row.userId().equals(userId)) {
                 hidden.add(row.trackId());
             }
@@ -165,7 +165,7 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     static Map<String, Set<String>> loadHiddenTracksByListener(Path feedback, List<Track> catalog,
                                                               String expectedSha256) throws IOException {
         Map<String, Set<String>> hidden = new HashMap<>();
-        forEachFeedback(feedback, catalog, row -> {
+        forEachFeedback(feedback, feedbackTrackIds(catalog), row -> {
             hidden.computeIfAbsent(row.userId(), id -> new HashSet<>()).add(row.trackId());
         }, expectedSha256);
         hidden.replaceAll((id, tracks) -> Set.copyOf(tracks));
@@ -177,24 +177,23 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     static FeedbackSummary validateFeedback(Path feedback, List<Track> catalog, boolean countExclusions,
                                             String expectedSha256) throws IOException {
         if (!countExclusions) {
-            return new FeedbackSummary(forEachFeedback(feedback, catalog, row -> {}, expectedSha256), 0);
+            return new FeedbackSummary(forEachFeedback(feedback, feedbackTrackIds(catalog), row -> {}, expectedSha256), 0);
         }
         Set<UserTrack> pairs = new HashSet<>();
-        long rows = forEachFeedback(feedback, catalog, pairs::add, expectedSha256);
+        long rows = forEachFeedback(feedback, feedbackTrackIds(catalog), pairs::add, expectedSha256);
         return new FeedbackSummary(rows, pairs.size());
     }
 
-    private static long forEachFeedback(Path feedback, List<Track> catalog, RowConsumer<UserTrack> consume)
-            throws IOException {
-        return forEachFeedback(feedback, catalog, consume, null);
-    }
-
-    private static long forEachFeedback(Path feedback, List<Track> catalog, RowConsumer<UserTrack> consume,
-                                        String expectedSha256) throws IOException {
+    private static Set<String> feedbackTrackIds(List<Track> catalog) {
         Set<String> trackIds = new HashSet<>();
         for (Track track : catalog) {
             trackIds.add(track.id());
         }
+        return trackIds;
+    }
+
+    private static long forEachFeedback(Path feedback, Set<String> trackIds, RowConsumer<UserTrack> consume,
+                                        String expectedSha256) throws IOException {
         return forEachRow(feedback, "user_id\ttrack_id", fields -> {
             if (!trackIds.contains(fields[1])) {
                 throw new IllegalArgumentException("Unknown track ID '" + fields[1] + "'");
@@ -221,7 +220,8 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     static synchronized void setTrackHidden(Path feedback, String user, String trackId, List<Track> catalog, boolean hidden)
             throws IOException {
         parseListenerId(user);
-        if (catalog.stream().noneMatch(track -> track.id().equals(trackId))) {
+        Set<String> trackIds = feedbackTrackIds(catalog);
+        if (!trackIds.contains(trackId)) {
             throw new IllegalArgumentException("Unknown track ID '" + trackId + "'");
         }
         try {
@@ -244,9 +244,9 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
             boolean existing = true;
             boolean[] found = {false};
             try {
-                forEachFeedback(target, catalog, row -> {
+                forEachFeedback(target, trackIds, row -> {
                     if (entry.equals(row)) found[0] = true;
-                });
+                }, null);
             } catch (NoSuchFileException absent) {
                 existing = false;
             }
@@ -257,11 +257,11 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
                 try (var writer = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
                     writer.write("user_id\ttrack_id\n");
                     if (existing) {
-                        forEachFeedback(target, catalog, row -> {
+                        forEachFeedback(target, trackIds, row -> {
                             if (!entry.equals(row)) {
                                 writer.write(row.userId() + "\t" + row.trackId() + "\n");
                             }
-                        });
+                        }, null);
                     }
                     if (hidden) writer.write(user + "\t" + trackId + "\n");
                 }

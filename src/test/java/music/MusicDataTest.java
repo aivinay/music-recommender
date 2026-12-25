@@ -17,6 +17,7 @@ public final class MusicDataTest {
         testDomainValidation();
         testEventFields();
         testEventTable();
+        testFeedbackCatalogVisits();
         Path dir = Files.createTempDirectory("music-data-test");
         Path catalog = dir.resolve("catalog.tsv");
         Path history = dir.resolve("history.tsv");
@@ -53,6 +54,33 @@ public final class MusicDataTest {
             Files.deleteIfExists(history);
             Files.deleteIfExists(catalog);
             Files.deleteIfExists(dir);
+        }
+    }
+
+    private static void testFeedbackCatalogVisits() throws IOException {
+        var tracks = List.of(new Track("t1", "First", "Band", "Jazz"), new Track("t2", "Last", "Band", "Jazz"));
+        var catalog = new AbstractList<Track>() {
+            int visits;
+            @Override public int size() { return tracks.size(); }
+            @Override public Track get(int index) {
+                visits++;
+                return tracks.get(index);
+            }
+        };
+        Path feedback = Files.createTempFile("catalog-visits", ".tsv");
+        String original = "user_id\ttrack_id\nfan\tt1\n";
+        try {
+            Files.writeString(feedback, original);
+            for (boolean hide : List.of(true, true, false, false)) {
+                catalog.visits = 0;
+                MusicData.setTrackHidden(feedback, "fan", "t2", catalog, hide);
+                check(catalog.visits <= tracks.size(), "Repeated catalog traversal during feedback update");
+                check(Files.readString(feedback).equals(hide ? original + "fan\tt2\n" : original),
+                        "Unexpected feedback after update");
+            }
+        } finally {
+            Files.deleteIfExists(feedback);
+            Files.deleteIfExists(feedback.resolveSibling(feedback.getFileName() + ".lock"));
         }
     }
 
