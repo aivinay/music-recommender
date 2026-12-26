@@ -116,7 +116,8 @@ if actual != expected:
     sys.exit(f"Packaged HTTP revision {actual!r} differs from expected revision {expected!r}")
 ' "$expected_revision" < "$body"
             if (( $# >= 4 )); then
-                metadata=$(curl --noproxy '*' -sS --max-time 3 -o "$body" -w '%{http_code} %{content_type}' \
+                ranking=$work/ranking.json
+                metadata=$(curl --noproxy '*' -sS --max-time 3 -o "$ranking" -w '%{http_code} %{content_type}' \
                     "http://127.0.0.1:$port/recommendations?user=maya&limit=3")
                 status=${metadata%% *}
                 if [[ $status != 200 ]]; then
@@ -124,7 +125,7 @@ if actual != expected:
                     exit 1
                 fi
                 require_media_type /recommendations application/json "${metadata#* }"
-                python3 - "$body" "$4" <<'PY'
+                python3 - "$ranking" "$4" <<'PY'
 import json
 import sys
 from decimal import Decimal, InvalidOperation
@@ -169,10 +170,16 @@ PY
                     exit 1
                 fi
                 require_media_type /metrics text/plain "${metadata#* }"
-                python3 - "$body" <<'PYMETRICS'
+                python3 - "$body" "$ranking" <<'PYMETRICS'
+import json
 import sys
 
-expected = {"music_catalog_tracks": "14", "music_listening_rows": "24"}
+with open(sys.argv[2], encoding="utf-8") as stream:
+    tracks = json.load(stream).get("recommendations")
+if not isinstance(tracks, list):
+    sys.exit("Expected a recommendations array in the verified ranking")
+expected = {"music_catalog_tracks": "14", "music_listening_rows": "24",
+            "music_recommendation_tracks_total": str(len(tracks))}
 samples = {name: [] for name in expected}
 with open(sys.argv[1], encoding="utf-8") as stream:
     for line in stream:

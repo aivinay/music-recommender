@@ -118,7 +118,7 @@ To check the loaded demo data as well as Maya’s ranking, run the same command 
 bash packaged-readiness.sh java music-recommender.jar "$expected_sha" reports/maya.json --demo-metrics
 ```
 
-The demo should expose exactly one `music_catalog_tracks 14` sample and one `music_listening_rows 24` sample at `/metrics`. If either sample is missing, duplicated, or has the wrong value, the command exits nonzero and prints the gauge name, the expected value, and the samples it received. For custom data, use the readiness-and-revision command above with just Java, the JAR, and the expected SHA. It skips the demo ranking and gauge checks.
+The script expects one unlabeled sample each for `music_catalog_tracks 14` and `music_listening_rows 24`. It also checks that `music_recommendation_tracks_total` equals the number of tracks in the verified HTTP ranking (three for the bundled demo). A missing, duplicated, labeled, or incorrect sample makes the command exit nonzero and print the metric name, expected value, and received samples. For custom data, use the readiness-and-revision command above with just Java, the JAR, and the expected SHA.
 
 ## Reproduce the evaluation reports
 

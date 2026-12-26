@@ -160,8 +160,13 @@ else:
                 check("", ready, version, diagnostic, ranking=valid, reference=reference, ranking_type=ranking_type)
 
             gauges = "music_catalog_tracks 14\nmusic_listening_rows 24\n"
+            count = "music_recommendation_tracks_total 2"
             for metrics, diagnostic in [
-                (gauges, ""),
+                (gauges + count, ""),
+                (gauges, f"Expected one sample '{count}'"),
+                (gauges + "music_recommendation_tracks_total 3", f"Expected one sample '{count}'"),
+                (gauges + count + "\n" + count, f"Expected one sample '{count}'"),
+                (gauges + 'music_recommendation_tracks_total{user="maya"} 2', f"Expected one sample '{count}'"),
                 ("music_listening_rows 24\n", "Expected one sample 'music_catalog_tracks 14'"),
                 (gauges + "music_catalog_tracks 14\n", "Expected one sample 'music_catalog_tracks 14'"),
                 (gauges.replace("24", "23"), "Expected one sample 'music_listening_rows 24'"),
