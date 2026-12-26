@@ -17,6 +17,7 @@ public final class RecommenderTest {
         filtersPopularityRanking();
         exhaustsColdStartArtistsOnce();
         usesTemporaryFavorites();
+        checksOverlapForExclusiveHistory();
         explainsPeerFavorites();
         explainsPeerFavoriteWithLargerHistory();
         ranksWithUnplayedSeeds();
@@ -63,6 +64,22 @@ public final class RecommenderTest {
             equal(true, expected.getMessage().contains("missing"));
         }
         equal(originalFan, engine.recommend("fan", 4));
+    }
+
+    private static void checksOverlapForExclusiveHistory() {
+        var engine = model(List.of(HIT, SEED, PEER), List.of(new Listening("known", "hit", 1),
+                new Listening("neighbor", "seed", 1), new Listening("neighbor", "peer", 1)));
+        var disjoint = engine.recommend("known", 2);
+        equal(List.of("peer", "seed"), ids(disjoint));
+        for (var pick : disjoint) {
+            close(0.10, pick.score());
+            equal("Popular across listening history", pick.reason());
+        }
+        equal(disjoint, engine.recommend("known", 2, 2, Set.of(), List.of("hit")));
+        var seeded = engine.recommend("known", 2, 2, Set.of(), List.of("seed"));
+        equal(List.of("peer"), ids(seeded));
+        close(0.10 + 0.45 / (2 * Math.sqrt(2)), seeded.get(0).score());
+        equal("Played by listeners who also played Night Train", seeded.get(0).reason());
     }
 
     private static void explainsPeerFavorites() {

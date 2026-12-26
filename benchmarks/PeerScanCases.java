@@ -20,6 +20,13 @@ class PeerScanCases {
             measure(model, peers, "known", Set.of("b"), List.of(), List.of());
             measure(model, peers, "new", Set.of(), List.of("b"), List.of("a"));
 
+            var disjointCatalog = List.of(catalog.get(0), new Track("b", "B", "Y", "Rock"));
+            var disjointPlays = new ArrayList<Listening>();
+            disjointPlays.add(new Listening("exclusive", "a", 1));
+            for (int i = 0; i < peers; i++) disjointPlays.add(new Listening("peer" + i, "b", 1));
+            var disjoint = new Recommender(new MusicData(disjointCatalog, disjointPlays));
+            measure(disjoint, peers, "exclusive", Set.of(), List.of(), List.of("b"));
+
             var extendedCatalog = new ArrayList<>(catalog);
             extendedCatalog.add(new Track("c", "C", "X", "Jazz"));
             plays.add(new Listening("peer0", "b", 1));

@@ -3,6 +3,7 @@ package music;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -28,6 +29,7 @@ public final class Recommender {
     private final Map<String, String> normalizedLabels;
     private final Map<String, Track> catalog = new TreeMap<>();
     private final Map<String, Map<String, Double>> listeners = new TreeMap<>();
+    private final Set<String> listenersWithSharedTracks = new HashSet<>();
     private final Map<String, Double> profileNorms = new HashMap<>();
     private final Map<String, Double> popularity = new HashMap<>();
 
@@ -67,10 +69,17 @@ public final class Recommender {
 
         normalizedLabels = Map.copyOf(labels);
 
+        Map<String, String> firstListenerByTrack = new HashMap<>();
         Map<String, Long> totalPlays = new HashMap<>();
         for (Listening row : data.history()) {
             Map<String, Double> vector = listeners.computeIfAbsent(row.userId(), id -> new TreeMap<>());
             vector.put(row.trackId(), Math.log1p(row.plays()));
+            String first = firstListenerByTrack.putIfAbsent(row.trackId(), row.userId());
+            // MusicData guarantees one history row per listener and track.
+            if (first != null) {
+                listenersWithSharedTracks.add(first);
+                listenersWithSharedTracks.add(row.userId());
+            }
             totalPlays.merge(row.trackId(), (long) row.plays(), Long::sum);
         }
 
@@ -163,7 +172,7 @@ public final class Recommender {
             genres.merge(genreKey, weight / weightSum, Double::sum);
         });
 
-        Map<String, Double> peers = peerSupport(userId, heard, hiddenTrackIds);
+        Map<String, Double> peers = peerSupport(userId, heard, hiddenTrackIds, favorites);
         List<Recommendation> candidates = new ArrayList<>();
         CappedRanking capped = maxPerArtist < limit ? new CappedRanking(limit, maxPerArtist) : null;
         PriorityQueue<Recommendation> top = maxPerArtist >= limit && limit < catalog.size()
@@ -346,12 +355,23 @@ public final class Recommender {
         return true;
     }
 
-    private Map<String, Double> peerSupport(String userId, Map<String, Double> heard, Set<String> hidden) {
+    private boolean canOverlapPeer(String userId, Set<String> favorites) {
+        if (listenersWithSharedTracks.contains(userId)) return true;
+        if (favorites.isEmpty()) return false;
+        // An exclusive listener can still seed a track played by someone else.
+        var history = listeners.getOrDefault(userId, Map.of());
+        for (String id : favorites) {
+            if (popularity.containsKey(id) && !history.containsKey(id)) return true;
+        }
+        return false;
+    }
+
+    private Map<String, Double> peerSupport(String userId, Map<String, Double> heard, Set<String> hidden,
+                                            Set<String> favorites) {
         if (allPlayedTracksExcluded(heard.keySet(), hidden)) {
             return Map.of();
         }
-        // A new listener can overlap a peer only through a seed with recorded plays.
-        if (!listeners.containsKey(userId) && heard.keySet().stream().noneMatch(popularity::containsKey)) {
+        if (!canOverlapPeer(userId, favorites)) {
             return Map.of();
         }
         Map<String, Double> support = new HashMap<>();
