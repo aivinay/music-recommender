@@ -20,7 +20,7 @@ public final class RecommendationServerTest {
         try (var server = RecommendationServer.start(model, 0, 5)) {
             var client = HttpClient.newHttpClient();
             assertServiceEndpoints(client, server.port());
-            assertMetrics(client, server.port(), 0, 0, 0, 14, 13, 24, 6);
+            assertMetrics(client, server.port(), 0, 0, 0, 0, 14, 13, 24, 6);
             var maya = request(client, server.port(), "?user=maya&limit=3");
             var theo = request(client, server.port(), "?user=theo&limit=1");
             assertRanking(maya.get(), model.recommend("maya", 3));
@@ -28,12 +28,12 @@ public final class RecommendationServerTest {
 
             assertBadRequest(client, server.port(), "?user=maya&limti=1", "Unknown query parameter 'limti'");
             assertBadRequest(client, server.port(), "?user=maya&bad%22name=x", "Unknown query parameter 'bad\\\"name'");
-            assertMetrics(client, server.port(), 2, 2, 0, 14, 13, 24, 6);
-            assertMetrics(client, server.port(), 2, 2, 0, 14, 13, 24, 6);
+            assertMetrics(client, server.port(), 2, 2, 0, 4, 14, 13, 24, 6);
+            assertMetrics(client, server.port(), 2, 2, 0, 4, 14, 13, 24, 6);
             for (String query : List.of("?user=Andr%E9", "?user=new&%E9=x")) {
                 assertBadRequest(client, server.port(), query, "Query parameter contains invalid UTF-8");
             }
-            assertMetrics(client, server.port(), 2, 4, 0, 14, 13, 24, 6);
+            assertMetrics(client, server.port(), 2, 4, 0, 4, 14, 13, 24, 6);
             for (String repeated : List.of("limit=1&limit=3", "limit=3&limit=1", "limit=1&%6cimit=1")) {
                 assertBadRequest(client, server.port(), "?user=maya&" + repeated, "Duplicate query parameter 'limit'");
             }
@@ -84,7 +84,7 @@ public final class RecommendationServerTest {
         assertListenerHistoryExtremes();
     }
 
-    private static void assertMetrics(HttpClient client, int port, int ok, int rejected, int empty, int tracks,
+    private static void assertMetrics(HttpClient client, int port, int ok, int rejected, int empty, int returnedTracks, int tracks,
                                       int tracksWithHistory, int rows, int listeners) throws Exception {
         var uri = URI.create("http://127.0.0.1:" + port + "/metrics");
         var response = send(client, HttpRequest.newBuilder(uri).build()).get();
@@ -96,6 +96,9 @@ public final class RecommendationServerTest {
                 + "music_recommendation_requests_total{status=\"400\"} " + rejected + "\n"
                 + "# TYPE music_recommendation_empty_results_total counter\n"
                 + "music_recommendation_empty_results_total " + empty + "\n"
+                + "# HELP music_recommendation_tracks_total Tracks in successful recommendation responses.\n"
+                + "# TYPE music_recommendation_tracks_total counter\n"
+                + "music_recommendation_tracks_total " + returnedTracks + "\n"
                 + "# HELP music_recommendation_duration_seconds Seconds from recommendation handler entry "
                 + "through response preparation for successful and rejected requests, excluding the network write.\n"
                 + "# TYPE music_recommendation_duration_seconds histogram\n";
@@ -223,7 +226,7 @@ public final class RecommendationServerTest {
             var regular = request(client, server.port(), "?user=regular%20listener").get();
             assertRanking(regular, List.of());
             assertBadRequest(client, server.port(), "?user=", "User ID must not be blank");
-            assertMetrics(client, server.port(), 5, 1, 2, 2, 2, 2, 1);
+            assertMetrics(client, server.port(), 5, 1, 2, 3, 2, 2, 2, 1);
         }
     }
 
@@ -231,9 +234,9 @@ public final class RecommendationServerTest {
         var track = new Track("t1", "Café \"Live\" \\ Encore", "Artist", "Jazz");
         var model = new Recommender(new MusicData(List.of(track), List.of()));
         try (var server = RecommendationServer.start(model, 0, 1)) {
-            var response = request(HttpClient.newHttpClient(), server.port(), "?user=new")
+            var response = request(HttpClient.newHttpClient(), server.port(), "?user=new&limit=5")
                     .get();
-            assertMetrics(HttpClient.newHttpClient(), server.port(), 1, 0, 0, 1, 0, 0, 0);
+            assertMetrics(HttpClient.newHttpClient(), server.port(), 1, 0, 0, 1, 1, 0, 0, 0);
             String expectedTitle = "\"title\":\"Café \\\"Live\\\" \\\\ Encore\"";
             if (response.statusCode() != 200 || !response.body().contains(expectedTitle)) {
                 throw new AssertionError("Unexpected JSON title in " + response.body());

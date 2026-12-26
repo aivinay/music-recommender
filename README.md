@@ -226,6 +226,14 @@ music_recommendation_requests_total{status="400"} 1
 
 The `music_server_start_time_seconds` gauge gives the Unix timestamp, in whole seconds, when the HTTP server instance started. Compare it across scrapes to identify a restart when interpreting request counters. Requests and scrapes leave the timestamp unchanged.
 
+The counter `music_recommendation_tracks_total` starts at zero per server and counts the tracks in each successful ranking. A request for ten tracks that returns three adds three. To calculate the average number returned per successful request over five minutes, including empty rankings, use:
+
+```promql
+sum(rate(music_recommendation_tracks_total{job="music-recommender"}[5m]))
+/
+(sum(rate(music_recommendation_requests_total{job="music-recommender",status="200"}[5m])) > 0)
+```
+
 The unlabeled counter `music_recommendation_empty_results_total` starts at zero and counts successful recommendation requests that returned no tracks. For example, a listener who has played the entire catalog increments both this counter and the HTTP 200 counter.
 
 Only GET requests to `/recommendations` contribute to these counters. Scrapes and readiness checks leave the counts unchanged.

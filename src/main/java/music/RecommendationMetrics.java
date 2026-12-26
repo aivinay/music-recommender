@@ -9,6 +9,7 @@ final class RecommendationMetrics {
     private long successful;
     private long rejected;
     private long emptyResults;
+    private long returnedTracks;
     private double totalSeconds;
 
     RecommendationMetrics(long startTimeSeconds) {
@@ -22,6 +23,7 @@ final class RecommendationMetrics {
     synchronized void record(int status, int pickCount, long elapsedNanos) {
         if (status == 200) {
             successful++;
+            returnedTracks += pickCount;
             if (pickCount == 0) emptyResults++;
         } else {
             rejected++;
@@ -41,6 +43,9 @@ final class RecommendationMetrics {
                 .append("music_recommendation_requests_total{status=\"400\"} ").append(rejected).append('\n')
                 .append("# TYPE music_recommendation_empty_results_total counter\n")
                 .append("music_recommendation_empty_results_total ").append(emptyResults).append('\n')
+                .append("# HELP music_recommendation_tracks_total Tracks in successful recommendation responses.\n")
+                .append("# TYPE music_recommendation_tracks_total counter\n")
+                .append("music_recommendation_tracks_total ").append(returnedTracks).append('\n')
                 .append("# HELP ").append(DURATION)
                 .append(" Seconds from recommendation handler entry through response preparation ")
                 .append("for successful and rejected requests, excluding the network write.\n")
