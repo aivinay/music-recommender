@@ -13,6 +13,11 @@ if (( $# >= 3 )); then
         exit 2
     fi
 fi
+if [[ ! -x $(type -P curl) ]]; then
+    echo "Packaged readiness check requires curl on PATH" >&2
+    exit 1
+fi
+
 work=$(mktemp -d)
 log=$work/server.log
 body=$work/response

@@ -3,6 +3,7 @@
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
@@ -61,6 +62,27 @@ else:
         run = subprocess.run(["bash", "src/test/sh/packaged-readiness.sh", *args],
                              capture_output=True, text=True, timeout=5)
         assert run.returncode == 2 and not run.stdout and run.stderr.strip() == usage, run
+
+    with tempfile.TemporaryDirectory() as directory:
+        java = Path(directory) / "java"
+        marker = Path(directory) / "launched"
+        java.write_text('#!/bin/sh\n: > "$LAUNCH_MARKER"\nexit 1\n')
+        java.chmod(0o755)
+        env = {**os.environ, "PATH": directory, "LAUNCH_MARKER": str(marker)}
+        probe = [shutil.which("bash"), "src/test/sh/packaged-readiness.sh", str(java)]
+        for args, status, diagnostic in [
+            ([], 2, usage),
+            (["demo.jar"], 1, "Packaged readiness check requires curl on PATH"),
+            (["demo.jar", "revision"], 1, "Packaged readiness check requires curl on PATH"),
+        ]:
+            run = subprocess.run(probe + args, env=env, capture_output=True, text=True, timeout=5)
+            assert run.returncode == status and run.stderr.splitlines() == [diagnostic], run
+            assert not marker.exists(), "Java launched without curl"
+        # Bash can find a non-executable file by name when searching PATH.
+        (Path(directory) / "curl").touch()
+        run = subprocess.run(probe + ["demo.jar"], env=env, capture_output=True, text=True, timeout=5)
+        assert run.returncode == 1 and run.stderr.splitlines() == ["Packaged readiness check requires curl on PATH"], run
+        assert not marker.exists()
 
     with tempfile.TemporaryDirectory() as directory:
         pid_file = Path(directory) / "pid"
