@@ -4,11 +4,16 @@ final class RecommendationMetrics {
     private static final String DURATION = "music_recommendation_duration_seconds";
     private static final int[] BOUNDS_MS = {1, 5, 10, 25, 50, 100, 250, 500, 1000};
     private final long[] buckets = new long[BOUNDS_MS.length];
+    private final long startTimeSeconds;
     private long callerRuns;
     private long successful;
     private long rejected;
     private long emptyResults;
     private double totalSeconds;
+
+    RecommendationMetrics(long startTimeSeconds) {
+        this.startTimeSeconds = startTimeSeconds;
+    }
 
     synchronized void recordCallerRun() {
         callerRuns++;
@@ -48,6 +53,9 @@ final class RecommendationMetrics {
         return output.append(DURATION).append("_bucket{le=\"+Inf\"} ").append(count).append('\n')
                 .append(DURATION).append("_count ").append(count).append('\n')
                 .append(DURATION).append("_sum ").append(totalSeconds).append('\n')
+                .append("# HELP music_server_start_time_seconds Unix timestamp in seconds when this server instance started.\n")
+                .append("# TYPE music_server_start_time_seconds gauge\n")
+                .append("music_server_start_time_seconds ").append(startTimeSeconds).append('\n')
                 .append("# HELP music_http_caller_runs_total HTTP tasks run by the submitting thread when the worker queue is full.\n")
                 .append("# TYPE music_http_caller_runs_total counter\n")
                 .append("music_http_caller_runs_total ").append(callerRuns).append('\n')

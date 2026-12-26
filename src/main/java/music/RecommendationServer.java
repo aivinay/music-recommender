@@ -7,6 +7,7 @@ import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -18,7 +19,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 final class RecommendationServer implements AutoCloseable {
-    private final RecommendationMetrics metrics = new RecommendationMetrics();
+    private final RecommendationMetrics metrics = new RecommendationMetrics(Instant.now().getEpochSecond());
     private final HttpServer server;
     private final ThreadPoolExecutor workers;
 

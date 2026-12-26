@@ -224,6 +224,8 @@ music_recommendation_requests_total{status="200"} 2
 music_recommendation_requests_total{status="400"} 1
 ```
 
+The `music_server_start_time_seconds` gauge gives the Unix timestamp, in whole seconds, when the HTTP server instance started. Compare it across scrapes to identify a restart when interpreting request counters. Requests and scrapes leave the timestamp unchanged.
+
 The unlabeled counter `music_recommendation_empty_results_total` starts at zero and counts successful recommendation requests that returned no tracks. For example, a listener who has played the entire catalog increments both this counter and the HTTP 200 counter.
 
 Only GET requests to `/recommendations` contribute to these counters. Scrapes and readiness checks leave the counts unchanged.

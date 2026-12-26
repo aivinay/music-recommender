@@ -10,8 +10,9 @@ public final class RecommendationMetricsTest {
     private static final Recommender EMPTY_MODEL = new Recommender(new MusicData(List.of(), List.of()));
 
     public static void main(String[] args) throws Exception {
+        testStartTime();
         testCallerRuns();
-        var metrics = new RecommendationMetrics();
+        var metrics = new RecommendationMetrics(1234);
         int[] bounds = {1, 5, 10, 25, 50, 100, 250, 500, 1000};
         long totalNanos = 0;
         for (int bound : bounds) {
@@ -36,8 +37,27 @@ public final class RecommendationMetricsTest {
         if (!(Math.abs(sum - totalNanos / 1e9) < 1e-12)) throw new AssertionError("Incorrect sum: " + sum);
     }
 
+    private static void testStartTime() {
+        var first = new RecommendationMetrics(100);
+        var later = new RecommendationMetrics(200);
+        assertStartTime(first, 100);
+        first.record(200, 1, 1000);
+        assertStartTime(later, 200);
+        assertStartTime(first, 100);
+    }
+
+    private static void assertStartTime(RecommendationMetrics metrics, long expected) {
+        String name = "music_server_start_time_seconds";
+        var lines = metrics.render(EMPTY_MODEL, 0, 0, 0).lines().toList();
+        var samples = lines.stream().filter(line -> line.startsWith(name)).toList();
+        if (!samples.equals(List.of(name + " " + expected)) || !lines.contains("# TYPE " + name + " gauge")
+                || lines.stream().noneMatch(line -> line.startsWith("# HELP " + name + " "))) {
+            throw new AssertionError("Unexpected start time metric: " + samples);
+        }
+    }
+
     private static void testCallerRuns() throws Exception {
-        var metrics = new RecommendationMetrics();
+        var metrics = new RecommendationMetrics(1234);
         var pool = RecommendationServer.newWorkers(metrics);
         var release = new CountDownLatch(1);
         var started = new CountDownLatch(2);
