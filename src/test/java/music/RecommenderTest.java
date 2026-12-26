@@ -2,6 +2,7 @@ package music;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -16,6 +17,7 @@ public final class RecommenderTest {
         ranksForNewListeners();
         filtersPopularityRanking();
         exhaustsColdStartArtistsOnce();
+        stopsAfterLastVisiblePick();
         usesTemporaryFavorites();
         checksOverlapForExclusiveHistory();
         explainsPeerFavorites();
@@ -201,6 +203,35 @@ public final class RecommenderTest {
         // North fills on a, its final track b is skipped, and West's only track is hidden.
         equal(List.of(full.get(0), full.get(3)), engine.recommend("new", 5, 1, Set.of("c")));
         equal(full, engine.recommend("new", Integer.MAX_VALUE, Integer.MAX_VALUE - 1));
+    }
+
+    private static void stopsAfterLastVisiblePick() {
+        var tracks = new ArrayList<Track>();
+        for (int i = 0; i < 10_000; i++) {
+            String id = Integer.toString(i);
+            tracks.add(new Track(id, id, "Artist", "Genre"));
+        }
+        var engine = model(tracks, List.of());
+        var full = engine.recommend("new", tracks.size());
+        class CountingSet extends HashSet<String> {
+            int checks;
+
+            @Override public boolean contains(Object key) {
+                checks++;
+                return super.contains(key);
+            }
+        }
+        var hidden = new CountingSet();
+        for (var track : tracks) hidden.add(track.id());
+        hidden.remove(full.get(0).track().id());
+        equal(List.of(full.get(0)), engine.recommendWithValidatedFeedback("new", 5, 5, hidden, List.of()));
+        equal(1, hidden.checks);
+
+        hidden.remove(full.get(8).track().id());
+        hidden.checks = 0;
+        equal(List.of(full.get(0), full.get(8)), engine.recommendWithValidatedFeedback("new", 5, 5, hidden, List.of()));
+        equal(9, hidden.checks);
+        equal(List.of(full.get(0)), engine.recommendWithValidatedFeedback("new", 5, 1, hidden, List.of()));
     }
 
     private static void personalizedTopKMatchesFullRanking() {

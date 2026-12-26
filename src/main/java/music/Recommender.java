@@ -301,7 +301,7 @@ public final class Recommender {
     }
 
     private List<Recommendation> selectPopularityRanking(int limit, int maxPerArtist, Set<String> hiddenTrackIds) {
-        int resultSize = Math.min(limit, popularityRanking.size());
+        int resultSize = Math.min(limit, popularityRanking.size() - hiddenTrackIds.size());
         if (hiddenTrackIds.isEmpty() && maxPerArtist >= resultSize) {
             if (resultSize == popularityRanking.size()) return popularityRanking;
             return List.copyOf(popularityRanking.subList(0, resultSize));
@@ -312,7 +312,7 @@ public final class Recommender {
         for (Recommendation candidate : popularityRanking) {
             Track track = candidate.track();
             boolean visible = !hiddenTrackIds.contains(track.id());
-            if (maxPerArtist < limit) {
+            if (maxPerArtist < resultSize) {
                 String artist = normalizedLabels.get(track.artist());
                 int count = selectedByArtist.getOrDefault(artist, 0);
                 if (count == maxPerArtist) continue;
@@ -321,7 +321,7 @@ public final class Recommender {
                 if (count == maxPerArtist || track.equals(lastRankedTrackByArtist.get(artist))) remainingArtists--;
             }
             if (visible) selected.add(candidate);
-            if (selected.size() == limit || remainingArtists == 0) break;
+            if (selected.size() == resultSize || remainingArtists == 0) break;
         }
         return List.copyOf(selected);
     }
