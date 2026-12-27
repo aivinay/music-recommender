@@ -251,8 +251,13 @@ with tempfile.TemporaryDirectory() as directory:
         title = "x" * 1024
         for i in range(60_000):
             stream.write(f"{i}\t{title}\tartist\tgenre\n")
-    result = subprocess.run([command[0], "-Xmx48m", *command[1:], "--tracks", catalog,
-                             "--listens", history, "--format", "json"],
-                            capture_output=True, text=True, timeout=60)
-    assert result.returncode == 0 and not result.stderr, result.stderr
-    assert json.loads(result.stdout) == {"tracks": 60_000, "listeningRows": 0}
+    events = Path(directory) / "events.tsv"
+    events.write_text("user_id\ttrack_id\tplayed_at\n")
+    for option, data, expected in [
+        ("--listens", history, {"tracks": 60_000, "listeningRows": 0}),
+        ("--events", events, {"tracks": 60_000, "events": 0, "earliestUtc": None, "latestUtc": None}),
+    ]:
+        result = subprocess.run([command[0], "-Xmx48m", *command[1:], "--tracks", catalog,
+                                 option, data, "--format", "json"], capture_output=True, text=True, timeout=60)
+        assert result.returncode == 0 and not result.stderr, result.stderr
+        assert json.loads(result.stdout) == expected

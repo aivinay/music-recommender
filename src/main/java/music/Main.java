@@ -277,16 +277,16 @@ public final class Main {
                     if (listens != null || feedback != null) {
                         throw new IllegalArgumentException("validate --events cannot be combined with --listens or --feedback");
                     }
-                } else if (!args[0].equals("evaluate") || events == null || cutoff == null || listens != null) {
+                    var trackIds = MusicData.loadCatalogIds(tracks, expectedTracks);
+                    var summary = new EventSummary(coverage, countEventListeners);
+                    MusicData.forEachEvent(events, trackIds, summary::add, expectedEvents);
+                    summary.print(out, trackIds.size(), jsonReport);
+                    return reportStatus(out, err);
+                }
+                if (!args[0].equals("evaluate") || events == null || cutoff == null || listens != null) {
                     throw new IllegalArgumentException("Use --events and --cutoff together with evaluate, without --listens");
                 }
                 var catalog = MusicData.loadCatalog(tracks, expectedTracks);
-                if (validate) {
-                    var summary = new EventSummary(coverage, countEventListeners);
-                    MusicData.forEachEvent(events, catalog, summary::add, expectedEvents);
-                    summary.print(out, catalog.size(), jsonReport);
-                    return reportStatus(out, err);
-                }
                 var report = Evaluator.evaluateDiscoveryFile(catalog, events, cutoff, limit, expectedEvents);
                 if (jsonReport) {
                     String fields = ",\"cutoff\":\"" + cutoff + "\",\"missingTraining\":" + report.missingTraining()

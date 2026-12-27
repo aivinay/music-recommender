@@ -146,7 +146,11 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
 
     static void forEachEvent(Path events, List<Track> catalog, Consumer<PlayEvent> consume, String expectedSha256)
             throws IOException {
-        Set<String> trackIds = catalogIds(catalog);
+        forEachEvent(events, catalogIds(catalog), consume, expectedSha256);
+    }
+
+    static void forEachEvent(Path events, Set<String> trackIds, Consumer<PlayEvent> consume, String expectedSha256)
+            throws IOException {
         forEachRow(events, "user_id\ttrack_id\tplayed_at", fields -> {
             if (!trackIds.contains(fields[1])) {
                 throw new IllegalArgumentException("Unknown track ID '" + fields[1] + "'");
