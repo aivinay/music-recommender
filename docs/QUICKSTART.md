@@ -25,20 +25,25 @@ Maya’s top three tracks start as `t03`, `t10`, and `t14`. From the extracted d
     set -eu
     state=$(mktemp -d)
     trap 'rm -rf "$state"' EXIT
+    catalog_sha=$(awk '$2 == "examples/tracks.tsv" {print $1}' music-recommender.jar.sha256)
     feedback="$state/feedback.tsv"
     report="$state/ranking.json"
 
-    java -jar music-recommender.jar hide maya t03 --feedback "$feedback"
+    java -jar music-recommender.jar hide maya t03 --feedback "$feedback" \
+        --expect-tracks-sha256 "$catalog_sha"
     java -jar music-recommender.jar recommend maya --limit 3 --feedback "$feedback" --format json > "$report"
     jq -c '[.recommendations[].id]' "$report"
 
-    java -jar music-recommender.jar unhide maya t03 --feedback "$feedback"
+    java -jar music-recommender.jar unhide maya t03 --feedback "$feedback" \
+        --expect-tracks-sha256 "$catalog_sha"
     java -jar music-recommender.jar recommend maya --limit 3 --feedback "$feedback" --format json > "$report"
     jq -es --slurpfile original reports/maya.json 'length == 1 and . == $original' "$report"
 )
 ```
 
 With `t03` hidden, the first command that prints a result shows `["t10","t14","t04"]`. After restoring `t03`, the comparison prints `true` if the full ranking matches, including scores and explanations.
+
+Both writes use the catalog digest from the manifest you verified above. If the bytes of `examples/tracks.tsv` change, the command exits 1, reports the expected and actual digests, and leaves feedback untouched. Restore the catalog from the verified package before retrying.
 
 For persistent feedback, keep `feedback.tsv` and its sibling `feedback.tsv.lock` together. The TSV stores the exclusions. After the last exclusion is removed, it contains only the header. Each `hide` or `unhide` process takes a lock on the sibling file so concurrent updates run one at a time. The lock file remains after the command exits. Leave it in place while writers may run, even when it appears idle.
 

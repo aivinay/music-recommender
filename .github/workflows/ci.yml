@@ -129,12 +129,24 @@ jobs:
         run: |
           state=$(mktemp -d)
           trap 'rm -rf "$state"' EXIT
+          catalog_sha=$(awk '$2 == "examples/tracks.tsv" {print $1}' music-recommender.jar.sha256)
           feedback="$state/feedback.tsv"
-          java -jar music-recommender.jar hide maya t03 --feedback "$feedback"
+          java -jar music-recommender.jar hide maya t03 --feedback "$feedback" \
+              --expect-tracks-sha256 "$catalog_sha"
           java -jar music-recommender.jar recommend maya --limit 3 --feedback "$feedback" --format json > "$state/hidden.json"
           jq -es 'length == 1 and ([.[0].recommendations[].id] == ["t10","t14","t04"])' "$state/hidden.json"
 
-          java -jar music-recommender.jar unhide maya t03 --feedback "$feedback"
+          cp "$feedback" "$state/before.tsv"
+          awk '{print $0 "\r"}' examples/tracks.tsv > "$state/changed.tsv"
+          status=0
+          java -jar music-recommender.jar unhide maya t03 --feedback "$feedback" \
+              --tracks "$state/changed.tsv" --expect-tracks-sha256 "$catalog_sha" 2>"$state/error" || status=$?
+          test "$status" -eq 1
+          grep -F "$state/changed.tsv: expected SHA-256 $catalog_sha, actual " "$state/error"
+          cmp "$state/before.tsv" "$feedback"
+
+          java -jar music-recommender.jar unhide maya t03 --feedback "$feedback" \
+              --expect-tracks-sha256 "$catalog_sha"
           java -jar music-recommender.jar recommend maya --limit 3 --feedback "$feedback" --format json > "$state/restored.json"
           jq -es --slurpfile saved reports/maya.json 'length == 1 and (.[0] | type) == "object" and . == $saved' "$state/restored.json"
           sha256sum --strict -c music-recommender.jar.sha256
