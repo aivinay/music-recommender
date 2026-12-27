@@ -260,9 +260,9 @@ public final class Main {
 
             if (feedbackTrack != null) {
                 if (feedback == null) throw new IllegalArgumentException(args[0] + " requires --feedback FILE");
-                var catalog = MusicData.loadCatalog(tracks, expectedTracks);
+                var trackIds = MusicData.loadCatalogIds(tracks, expectedTracks);
                 try {
-                    MusicData.setTrackHidden(feedback, user, feedbackTrack, catalog, args[0].equals("hide"));
+                    MusicData.setTrackHidden(feedback, user, feedbackTrack, trackIds, args[0].equals("hide"));
                 } catch (IOException e) {
                     err.println("Could not update feedback " + feedback + ": " + e.getMessage());
                     return 1;

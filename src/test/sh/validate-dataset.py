@@ -261,3 +261,18 @@ with tempfile.TemporaryDirectory() as directory:
                                  option, data, "--format", "json"], capture_output=True, text=True, timeout=60)
         assert result.returncode == 0 and not result.stderr, result.stderr
         assert json.loads(result.stdout) == expected
+
+    feedback = Path(directory) / "feedback.tsv"
+    feedback_header = b"user_id\ttrack_id\n"
+    update_args = ["u", "59999", "--tracks", catalog, "--feedback", feedback]
+    java = [command[0], "-Xmx48m", *command[1:-1]]
+    for action, expected in [("hide", feedback_header + b"u\t59999\n"), ("unhide", feedback_header)]:
+        result = subprocess.run([*java, action, *update_args], capture_output=True, text=True, timeout=60)
+        assert result.returncode == 0, result.stderr
+        assert feedback.read_bytes() == expected
+
+    with catalog.open("a", encoding="utf-8") as stream:
+        stream.write("59999\tDuplicate\tartist\tgenre\n")
+    result = subprocess.run([*java, "hide", *update_args], capture_output=True, text=True, timeout=60)
+    assert result.returncode == 1 and f"{catalog}:60002: Duplicate track ID" in result.stderr, result.stderr
+    assert feedback.read_bytes() == feedback_header

@@ -231,10 +231,14 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         return value.indexOf('\t') >= 0 || value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0;
     }
 
-    static synchronized void setTrackHidden(Path feedback, String user, String trackId, List<Track> catalog, boolean hidden)
+    static void setTrackHidden(Path feedback, String user, String trackId, List<Track> catalog, boolean hidden)
+            throws IOException {
+        setTrackHidden(feedback, user, trackId, feedbackTrackIds(catalog), hidden);
+    }
+
+    static synchronized void setTrackHidden(Path feedback, String user, String trackId, Set<String> trackIds, boolean hidden)
             throws IOException {
         parseListenerId(user);
-        Set<String> trackIds = feedbackTrackIds(catalog);
         if (!trackIds.contains(trackId)) {
             throw new IllegalArgumentException("Unknown track ID '" + trackId + "'");
         }
