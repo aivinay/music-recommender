@@ -186,16 +186,17 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         return Map.copyOf(hidden);
     }
 
-    record FeedbackSummary(long rows, int exclusions) {}
+    record FeedbackSummary(long rows, int exclusions, int listeners) {}
 
     static FeedbackSummary validateFeedback(Path feedback, Set<String> trackIds, boolean countExclusions,
-                                            String expectedSha256) throws IOException {
-        if (!countExclusions) {
-            return new FeedbackSummary(forEachFeedback(feedback, trackIds, row -> {}, expectedSha256), 0);
-        }
-        Set<UserTrack> pairs = new HashSet<>();
-        long rows = forEachFeedback(feedback, trackIds, pairs::add, expectedSha256);
-        return new FeedbackSummary(rows, pairs.size());
+                                            boolean countListeners, String expectedSha256) throws IOException {
+        Set<UserTrack> pairs = countExclusions ? new HashSet<>() : Set.of();
+        Set<String> listeners = countListeners ? new HashSet<>() : Set.of();
+        long rows = forEachFeedback(feedback, trackIds, row -> {
+            if (countExclusions) pairs.add(row);
+            if (countListeners) listeners.add(row.userId());
+        }, expectedSha256);
+        return new FeedbackSummary(rows, pairs.size(), listeners.size());
     }
 
     private static Set<String> feedbackTrackIds(List<Track> catalog) {

@@ -43,6 +43,7 @@ public final class Main {
               --listens FILE    Listening history (default examples/listens.tsv)
               --feedback FILE   Listener feedback for validate, serve, recommend, hide, and unhide
               --feedback-count  Report validated rows from --feedback FILE
+              --feedback-listeners   Report distinct listeners from --feedback FILE
               --feedback-exclusions  Report distinct listener-track pairs from --feedback FILE
               --total-plays     Sum plays in aggregate listening history
               --event-listeners    Count distinct listeners in a validated event file
@@ -137,7 +138,7 @@ public final class Main {
                     throw new IllegalArgumentException("Duplicate option: " + option);
                 }
                 if (option.equals("--feedback-count") || option.equals("--feedback-exclusions")
-                        || option.equals("--event-listeners") || option.equals("--history-listeners") || option.equals("--total-plays")) {
+                        || option.equals("--feedback-listeners") || option.equals("--event-listeners") || option.equals("--history-listeners") || option.equals("--total-plays")) {
                     if (!validate) throw new IllegalArgumentException(option + " requires validate");
                     continue;
                 }
@@ -248,6 +249,10 @@ public final class Main {
             }
             boolean feedbackCount = seenOptions.contains("--feedback-count");
             boolean feedbackExclusions = seenOptions.contains("--feedback-exclusions");
+            boolean feedbackListeners = seenOptions.contains("--feedback-listeners");
+            if (feedbackListeners && feedback == null) {
+                throw new IllegalArgumentException("--feedback-listeners requires --feedback FILE");
+            }
             if (feedbackExclusions && feedback == null) {
                 throw new IllegalArgumentException("--feedback-exclusions requires --feedback FILE");
             }
@@ -314,14 +319,15 @@ public final class Main {
                     if (countListeners) listeners.add(row.userId());
                     if (reportTotal) plays.accept(row.plays());
                 }, expectedHistory);
-                var feedbackSummary = feedback == null ? new MusicData.FeedbackSummary(0, 0)
-                        : MusicData.validateFeedback(feedback, trackIds, feedbackExclusions, expectedFeedback);
+                var feedbackSummary = feedback == null ? new MusicData.FeedbackSummary(0, 0, 0)
+                        : MusicData.validateFeedback(feedback, trackIds, feedbackExclusions, feedbackListeners, expectedFeedback);
                 if (jsonReport) {
                     String extra = coverage ? ",\"tracksWithHistory\":" + summary.tracksWithHistory() : "";
                     if (reportTotal) extra += ",\"totalPlays\":" + plays.getSum();
                     if (countListeners) extra += ",\"historyListeners\":" + listeners.size();
                     if (feedbackCount) extra += ",\"feedbackRows\":" + feedbackSummary.rows();
                     if (feedbackExclusions) extra += ",\"feedbackExclusions\":" + feedbackSummary.exclusions();
+                    if (feedbackListeners) extra += ",\"feedbackListeners\":" + feedbackSummary.listeners();
                     out.printf(Locale.ROOT, "{\"tracks\":%d,\"listeningRows\":%d%s}%n", trackIds.size(), summary.rows(), extra);
                 } else {
                     out.printf(Locale.ROOT, "Valid dataset: %d tracks, %d listening rows.%n", trackIds.size(), summary.rows());
@@ -330,6 +336,7 @@ public final class Main {
                     if (countListeners) out.println("History listeners: " + listeners.size());
                     if (feedbackCount) out.println("Feedback rows: " + feedbackSummary.rows());
                     if (feedbackExclusions) out.println("Feedback exclusions: " + feedbackSummary.exclusions());
+                    if (feedbackListeners) out.println("Feedback listeners: " + feedbackSummary.listeners());
                 }
                 return reportStatus(out, err);
             }
