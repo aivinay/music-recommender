@@ -18,7 +18,7 @@ java -jar music-recommender.jar recommend maya --limit 3
 
 ## Hide and restore a track
 
-Maya’s top three tracks start as `t03`, `t10`, and `t14`. From the extracted directory, run this example with jq installed. It keeps feedback in a temporary directory and removes it when the example finishes.
+Maya’s top three tracks start as `t03`, `t10`, and `t14`. From the extracted directory, run this example with jq and Python 3 installed. It keeps feedback in a temporary directory and removes it when the example finishes.
 
 ```sh
 (
@@ -37,7 +37,7 @@ Maya’s top three tracks start as `t03`, `t10`, and `t14`. From the extracted d
     java -jar music-recommender.jar unhide maya t03 --feedback "$feedback" \
         --expect-tracks-sha256 "$catalog_sha"
     java -jar music-recommender.jar recommend maya --limit 3 --feedback "$feedback" --format json > "$report"
-    jq -es --slurpfile original reports/maya.json 'length == 1 and . == $original' "$report"
+    python3 compare-reports.py reports/maya.json "$report"
 )
 ```
 
@@ -127,7 +127,7 @@ The script expects one unlabeled sample each for `music_catalog_tracks 14` and `
 
 ## Reproduce the evaluation reports
 
-Both evaluations compare personalized recommendations with a popularity ranking at a limit of three tracks. In a POSIX shell in the extracted directory, define this helper. It runs the evaluation, checks its exit status, and uses jq to compare the complete JSON report with the bundled reference.
+Both evaluations compare personalized recommendations with a popularity ranking at a limit of three tracks. In a POSIX shell in the extracted directory, define this helper. It runs the evaluation, checks its exit status, and uses Python 3 to compare the complete JSON report with the bundled reference. A repeated field in either file makes the comparison fail, even when the last value matches.
 
 ```sh
 compare_evaluation() (
@@ -137,7 +137,7 @@ compare_evaluation() (
     trap 'rm -f "$report"' 0
     trap 'exit 1' HUP INT TERM
     java -jar music-recommender.jar evaluate --limit 3 --format json "$@" > "$report" || exit $?
-    jq -es --slurpfile saved "$reference" 'length == 1 and (.[0] | type) == "object" and . == $saved' "$report"
+    python3 compare-reports.py "$reference" "$report"
 )
 ```
 

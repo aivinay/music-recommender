@@ -1,0 +1,33 @@
+"""Exercise the comparator distributed with the offline demo."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+def compare(reference, actual):
+    return subprocess.run([sys.executable, "scripts/compare-reports.py", reference, actual],
+                          text=True, capture_output=True)
+
+
+with tempfile.TemporaryDirectory() as directory:
+    reference, actual = (Path(directory) / name for name in ("reference.json", "actual.json"))
+    reference.write_text('{"eligibleListeners":6,"scores":[1,2]}')
+    actual.write_text('{"scores":[1.0,2e0],"eligibleListeners":6.00}')
+    result = compare(reference, actual)
+    assert result.returncode == 0 and result.stdout.strip() == "true", result
+
+    for malformed, key in [
+        ('{"eligibleListeners":0,"eligibleListeners":6,"scores":[1,2]}', "eligibleListeners"),
+        ('{"scores":[{"mrr":0,"mrr":1}]}', "mrr"),
+    ]:
+        actual.write_text(malformed)
+        for left, right in [(reference, actual), (actual, reference)]:
+            result = compare(left, right)
+            assert result.returncode != 0 and str(actual) in result.stderr, result
+            assert f"duplicate field {key!r}" in result.stderr, result
+
+    for invalid in ['{} {}', '[]', '{"eligibleListeners":6,"scores":[2,1]}',
+                    '{"eligibleListeners":6,"scores":[true,2]}']:
+        actual.write_text(invalid)
+        assert compare(reference, actual).returncode != 0, invalid

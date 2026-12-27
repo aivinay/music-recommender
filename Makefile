@@ -42,6 +42,7 @@ test: build
 	@$(JAVA) -jar $(ARTIFACT) evaluate --limit 3 > /dev/null
 	@python3 src/test/sh/validate-dataset.py "$(JAVA)" "$(ARTIFACT)"
 	@python3 src/test/sh/report-encoding.py "$(JAVA)" "$(ARTIFACT)"
+	@python3 src/test/sh/compare-reports.py
 	@python3 src/test/sh/evaluation-json.py "$(JAVA)" "$(ARTIFACT)"
 	@python3 src/test/sh/feedback-large.py "$(JAVA)" "$(ARTIFACT)"
 	@python3 src/test/sh/feedback-restart.py "$(JAVA)" "$(ARTIFACT)"
