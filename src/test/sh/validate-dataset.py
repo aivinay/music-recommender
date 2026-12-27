@@ -241,3 +241,18 @@ with tempfile.TemporaryDirectory() as directory:
     for invalid_args in (pin, ["--events", events, "--expect-events-sha256", "bad"]):
         invalid = validate(*invalid_args)
         assert invalid.returncode == 2 and not invalid.stdout, invalid
+
+with tempfile.TemporaryDirectory() as directory:
+    catalog = Path(directory) / "large-catalog.tsv"
+    history = Path(directory) / "listens.tsv"
+    history.write_text("user_id\ttrack_id\tplays\n")
+    with catalog.open("w", encoding="utf-8") as stream:
+        stream.write("id\ttitle\tartist\tgenre\n")
+        title = "x" * 1024
+        for i in range(60_000):
+            stream.write(f"{i}\t{title}\tartist\tgenre\n")
+    result = subprocess.run([command[0], "-Xmx48m", *command[1:], "--tracks", catalog,
+                             "--listens", history, "--format", "json"],
+                            capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0 and not result.stderr, result.stderr
+    assert json.loads(result.stdout) == {"tracks": 60_000, "listeningRows": 0}

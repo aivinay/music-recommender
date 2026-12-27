@@ -27,7 +27,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 /** A snapshot of the catalog and its aggregated listening history. */
 public record MusicData(List<Track> tracks, List<Listening> history) {
@@ -71,14 +70,25 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
     }
 
     static List<Track> loadCatalog(Path catalog, String expectedSha256) throws IOException {
+        List<Track> tracks = new ArrayList<>();
+        readCatalog(catalog, expectedSha256, tracks::add);
+        return tracks;
+    }
+
+    static Set<String> loadCatalogIds(Path catalog, String expectedSha256) throws IOException {
+        return readCatalog(catalog, expectedSha256, track -> {});
+    }
+
+    private static Set<String> readCatalog(Path catalog, String expectedSha256, Consumer<Track> consume) throws IOException {
         Set<String> ids = new HashSet<>();
-        return readTable(catalog, "id\ttitle\tartist\tgenre", fields -> {
+        forEachRow(catalog, "id\ttitle\tartist\tgenre", fields -> {
             Track track = new Track(fields[0], fields[1], fields[2], fields[3]);
             if (!ids.add(track.id())) {
                 throw new IllegalArgumentException("Duplicate track ID '" + track.id() + "'");
             }
-            return track;
+            consume.accept(track);
         }, expectedSha256);
+        return ids;
     }
 
     public static MusicData load(Path catalog, Path history) throws IOException {
@@ -87,9 +97,10 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
 
     static MusicData load(Path catalog, Path history, String expectedTracksSha256, String expectedHistorySha256)
             throws IOException {
-        List<Track> tracks = loadCatalog(catalog, expectedTracksSha256);
+        List<Track> tracks = new ArrayList<>();
+        Set<String> trackIds = readCatalog(catalog, expectedTracksSha256, tracks::add);
         List<Listening> rows = new ArrayList<>();
-        forEachHistory(history, tracks, rows::add, expectedHistorySha256);
+        forEachHistory(history, trackIds, rows::add, expectedHistorySha256);
         return new MusicData(tracks, rows);
     }
 
@@ -103,9 +114,8 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
 
     record HistorySummary(long rows, int tracksWithHistory) {}
 
-    static HistorySummary forEachHistory(Path history, List<Track> catalog, Consumer<Listening> consume,
+    static HistorySummary forEachHistory(Path history, Set<String> trackIds, Consumer<Listening> consume,
                                          String expectedSha256) throws IOException {
-        Set<String> trackIds = catalogIds(catalog);
         Map<String, Set<String>> seen = new HashMap<>();
         long rows = forEachRow(history, "user_id\ttrack_id\tplays", fields -> {
             Listening row = new Listening(fields[0], fields[1], parsePlays(fields[2]));
@@ -174,13 +184,13 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
 
     record FeedbackSummary(long rows, int exclusions) {}
 
-    static FeedbackSummary validateFeedback(Path feedback, List<Track> catalog, boolean countExclusions,
+    static FeedbackSummary validateFeedback(Path feedback, Set<String> trackIds, boolean countExclusions,
                                             String expectedSha256) throws IOException {
         if (!countExclusions) {
-            return new FeedbackSummary(forEachFeedback(feedback, feedbackTrackIds(catalog), row -> {}, expectedSha256), 0);
+            return new FeedbackSummary(forEachFeedback(feedback, trackIds, row -> {}, expectedSha256), 0);
         }
         Set<UserTrack> pairs = new HashSet<>();
-        long rows = forEachFeedback(feedback, feedbackTrackIds(catalog), pairs::add, expectedSha256);
+        long rows = forEachFeedback(feedback, trackIds, pairs::add, expectedSha256);
         return new FeedbackSummary(rows, pairs.size());
     }
 
@@ -286,13 +296,6 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         } catch (NumberFormatException error) {
             throw new IllegalArgumentException("Expected a positive integer for plays, found '" + value + "'", error);
         }
-    }
-
-    private static <T> List<T> readTable(Path path, String header, Function<String[], T> parseRow, String expectedSha256)
-            throws IOException {
-        List<T> rows = new ArrayList<>();
-        forEachRow(path, header, fields -> rows.add(parseRow.apply(fields)), expectedSha256);
-        return rows;
     }
 
     private static void rejectDirectory(Path path) throws IOException {

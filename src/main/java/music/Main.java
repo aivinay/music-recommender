@@ -307,24 +307,24 @@ public final class Main {
 
             Path history = listens == null ? Path.of("examples", "listens.tsv") : listens;
             if (validate) {
-                var catalog = MusicData.loadCatalog(tracks, expectedTracks);
+                var trackIds = MusicData.loadCatalogIds(tracks, expectedTracks);
                 Set<String> listeners = countListeners ? new HashSet<>() : Set.of();
                 var plays = new LongSummaryStatistics();
-                var summary = MusicData.forEachHistory(history, catalog, row -> {
+                var summary = MusicData.forEachHistory(history, trackIds, row -> {
                     if (countListeners) listeners.add(row.userId());
                     if (reportTotal) plays.accept(row.plays());
                 }, expectedHistory);
                 var feedbackSummary = feedback == null ? new MusicData.FeedbackSummary(0, 0)
-                        : MusicData.validateFeedback(feedback, catalog, feedbackExclusions, expectedFeedback);
+                        : MusicData.validateFeedback(feedback, trackIds, feedbackExclusions, expectedFeedback);
                 if (jsonReport) {
                     String extra = coverage ? ",\"tracksWithHistory\":" + summary.tracksWithHistory() : "";
                     if (reportTotal) extra += ",\"totalPlays\":" + plays.getSum();
                     if (countListeners) extra += ",\"historyListeners\":" + listeners.size();
                     if (feedbackCount) extra += ",\"feedbackRows\":" + feedbackSummary.rows();
                     if (feedbackExclusions) extra += ",\"feedbackExclusions\":" + feedbackSummary.exclusions();
-                    out.printf(Locale.ROOT, "{\"tracks\":%d,\"listeningRows\":%d%s}%n", catalog.size(), summary.rows(), extra);
+                    out.printf(Locale.ROOT, "{\"tracks\":%d,\"listeningRows\":%d%s}%n", trackIds.size(), summary.rows(), extra);
                 } else {
-                    out.printf(Locale.ROOT, "Valid dataset: %d tracks, %d listening rows.%n", catalog.size(), summary.rows());
+                    out.printf(Locale.ROOT, "Valid dataset: %d tracks, %d listening rows.%n", trackIds.size(), summary.rows());
                     if (coverage) out.println("Catalog tracks with history: " + summary.tracksWithHistory());
                     if (reportTotal) out.println("Total plays: " + plays.getSum());
                     if (countListeners) out.println("History listeners: " + listeners.size());
