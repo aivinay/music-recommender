@@ -6,7 +6,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/src/main/java" "$work/scripts"
 cp scripts/source-revision.sh "$work/scripts/"
 cd "$work"
-unset GIT_INDEX_FILE
+unset GIT_INDEX_FILE GIT_WORK_TREE
 alternate_index="$work/build-index"
 revision() { GIT_INDEX_FILE="$alternate_index" sh scripts/source-revision.sh; }
 
@@ -31,3 +31,9 @@ git restore --staged --worktree src/main/java/Song.java
 touch src/main/java/New.java
 [[ $(revision) == "$head_sha-dirty" ]]
 cmp "$alternate_index.before" "$alternate_index"
+
+# The two checkouts share HEAD, but only this checkout has the untracked Java file.
+linked="$work/build/linked"
+git worktree add --quiet --detach "$linked" HEAD
+[[ $(GIT_WORK_TREE="$linked" revision) == "$head_sha-dirty" ]]
+(cd "$linked" && [[ $(GIT_WORK_TREE="$work" revision) == "$head_sha" ]])
