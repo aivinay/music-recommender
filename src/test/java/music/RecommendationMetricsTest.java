@@ -1,5 +1,6 @@
 package music;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -10,6 +11,7 @@ public final class RecommendationMetricsTest {
     private static final Recommender EMPTY_MODEL = new Recommender(new MusicData(List.of(), List.of()));
 
     public static void main(String[] args) throws Exception {
+        testDatasetGauges();
         testStartTime();
         testCallerRuns();
         var metrics = new RecommendationMetrics(1234);
@@ -35,6 +37,27 @@ public final class RecommendationMetricsTest {
         double sum = lines.stream().filter(line -> line.startsWith(prefix))
                 .mapToDouble(line -> Double.parseDouble(line.substring(prefix.length()))).findFirst().orElseThrow();
         if (!(Math.abs(sum - totalNanos / 1e9) < 1e-12)) throw new AssertionError("Incorrect sum: " + sum);
+    }
+
+    private static void testDatasetGauges() throws Exception {
+        var data = MusicData.load(Path.of("examples/tracks.tsv"), Path.of("examples/listens.tsv"));
+        var lines = new RecommendationMetrics(0).render(new Recommender(data), 2, 1, 0, 0).lines().toList();
+        assertGauge(lines, "music_catalog_tracks", 14,
+                "Tracks in the loaded catalog.");
+        assertGauge(lines, "music_listening_rows", 24,
+                "Listener-track rows in the loaded aggregate listening history.");
+        assertGauge(lines, "music_history_listeners", 6,
+                "Distinct listeners in the loaded aggregate listening history.");
+        assertGauge(lines, "music_feedback_exclusions", 2,
+                "Distinct listener-track pairs hidden by the loaded feedback.");
+    }
+
+    private static void assertGauge(List<String> lines, String name, int value, String description) {
+        var family = lines.stream().filter(line -> line.startsWith("# HELP " + name + " ")
+                || line.startsWith("# TYPE " + name + " ") || line.startsWith(name + " ")
+                || line.startsWith(name + "{")).toList();
+        var expected = List.of("# HELP " + name + " " + description, "# TYPE " + name + " gauge", name + " " + value);
+        if (!family.equals(expected)) throw new AssertionError("Unexpected metric family: " + family);
     }
 
     private static void testStartTime() {
