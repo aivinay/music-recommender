@@ -35,6 +35,21 @@ assert events_demo.returncode == 0 and events_demo.stdout.splitlines() == [
 demo_coverage = summary("--events", "examples/chronological-plays.tsv", "--catalog-coverage")
 assert (demo_coverage["tracks"], demo_coverage["events"], demo_coverage["tracksWithEvents"]) == (14, 6, 5)
 with tempfile.TemporaryDirectory() as directory:
+    history = Path(directory) / "encoding.tsv"
+    header_bytes = b"\xef\xbb\xbfuser_id\ttrack_id\tplays\r\n"
+    # U+10000 starts with D800 in UTF-16. Both it and a literal U+FFFD are valid text.
+    valid_row = "\U00010000\ufffd\tt03\t1\r\n".encode()
+    history.write_bytes(header_bytes + valid_row)
+    pin = hashlib.sha256(history.read_bytes()).hexdigest()
+    assert summary("--listens", history, "--expect-history-sha256", pin)["listeningRows"] == 1
+    for contents, line in [(b"\xff" + header_bytes, 1),
+                           (header_bytes + valid_row + b"bad\xff\tt04\t1\r\n", 3),
+                           (header_bytes + valid_row + b"x" * 16384 + b"\xe2", 3)]:
+        history.write_bytes(contents)
+        result = validate("--listens", history, "--format", "json")
+        assert result.returncode == 1 and not result.stdout, result
+        assert f"{history}:{line}: Expected UTF-8 text" in result.stderr, result.stderr
+
     for option in ("--tracks", "--listens", "--events", "--feedback"):
         empty = validate(option, "", "--format", "json")
         assert empty.returncode == 2 and not empty.stdout, empty

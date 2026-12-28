@@ -4,7 +4,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.channels.FileChannel;
-import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -313,6 +313,19 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         }
     }
 
+    // Valid UTF-8 never decodes to an unpaired surrogate. Mark decoding errors so that
+    // read-ahead cannot attribute a later row's error to the current row.
+    private static final char MALFORMED_UTF8 = '\uD800';
+
+    private static String readUtf8Line(BufferedReader reader, Path path, long lineNumber) throws IOException {
+        String line = reader.readLine();
+        if (line != null && line.indexOf(MALFORMED_UTF8) >= 0
+                && line.codePoints().anyMatch(codePoint -> codePoint == MALFORMED_UTF8)) {
+            throw new IOException(path + ":" + lineNumber + ": Expected UTF-8 text");
+        }
+        return line;
+    }
+
     private static long forEachRow(Path path, String header, RowConsumer<String[]> consume) throws IOException {
         return forEachRow(path, header, consume, null);
     }
@@ -322,16 +335,18 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         rejectDirectory(path);
         MessageDigest digest = expectedSha256 == null ? null : sha256();
         String[] columns = header.split("\t");
+        var decoder = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPLACE).replaceWith(String.valueOf(MALFORMED_UTF8));
         try (var input = Files.newInputStream(path);
              var reader = new BufferedReader(new InputStreamReader(
-                     digest == null ? input : new DigestInputStream(input, digest), StandardCharsets.UTF_8.newDecoder()))) {
-            String firstLine = reader.readLine();
+                     digest == null ? input : new DigestInputStream(input, digest), decoder))) {
+            String firstLine = readUtf8Line(reader, path, 1);
             if (!header.equals(firstLine) && !("\uFEFF" + header).equals(firstLine)) {
                 throw new IOException(path + ":1: Expected tab-separated header " + String.join(", ", columns));
             }
             String line;
             long lineNumber = 1;
-            while ((line = reader.readLine()) != null) {
+            while ((line = readUtf8Line(reader, path, lineNumber + 1)) != null) {
                 lineNumber++;
                 String[] fields = line.split("\t", -1);
                 try {
@@ -356,8 +371,6 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
                 }
             }
             return lineNumber - 1;
-        } catch (CharacterCodingException error) {
-            throw new IOException(path + ": Expected UTF-8 text", error);
         }
     }
 }
