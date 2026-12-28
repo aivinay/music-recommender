@@ -84,6 +84,16 @@ else:
         assert run.returncode == 1 and run.stderr.splitlines() == ["Packaged readiness check requires curl on PATH"], run
         assert not marker.exists()
 
+        (Path(directory) / "curl").chmod(0o755)
+        for non_executable in (False, True):
+            if non_executable:
+                (Path(directory) / "python3").touch(mode=0o644)
+            for args in (["demo.jar"], ["demo.jar", "revision"]):
+                run = subprocess.run(probe + args, env=env, capture_output=True, text=True, timeout=5)
+                assert run.returncode == 1 and not run.stdout, run
+                assert run.stderr.splitlines() == ["Packaged readiness check requires python3 on PATH"], run
+                assert not marker.exists(), "Java launched without python3"
+
     with tempfile.TemporaryDirectory() as directory:
         pid_file = Path(directory) / "pid"
         ready = '{"status":"ready"}'

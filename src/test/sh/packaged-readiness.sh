@@ -13,10 +13,12 @@ if (( $# >= 3 )); then
         exit 2
     fi
 fi
-if [[ ! -x $(type -P curl) ]]; then
-    echo "Packaged readiness check requires curl on PATH" >&2
-    exit 1
-fi
+for dependency in curl python3; do
+    if [[ ! -x $(type -P "$dependency") ]]; then
+        echo "Packaged readiness check requires $dependency on PATH" >&2
+        exit 1
+    fi
+done
 
 work=$(mktemp -d)
 log=$work/server.log
