@@ -34,7 +34,7 @@ final class RecommendationMetrics {
         }
     }
 
-    synchronized String render(Recommender model, long exclusions, int queueDepth, int activeWorkers) {
+    synchronized String render(Recommender model, long exclusions, long feedbackListeners, int queueDepth, int activeWorkers) {
         var output = new StringBuilder();
         output.append("# HELP music_recommendation_requests_total Successful recommendations and query validation failures. ")
                 .append("Excludes probes and routing errors.\n")
@@ -83,6 +83,9 @@ final class RecommendationMetrics {
                 .append("# TYPE music_history_plays gauge\n")
                 .append("music_history_plays ").append(model.historyPlays()).append('\n')
                 .append("# TYPE music_feedback_exclusions gauge\n")
-                .append("music_feedback_exclusions ").append(exclusions).append('\n').toString();
+                .append("music_feedback_exclusions ").append(exclusions).append('\n')
+                .append("# HELP music_feedback_listeners Listeners with at least one exclusion in the loaded feedback.\n")
+                .append("# TYPE music_feedback_listeners gauge\n")
+                .append("music_feedback_listeners ").append(feedbackListeners).append('\n').toString();
     }
 }

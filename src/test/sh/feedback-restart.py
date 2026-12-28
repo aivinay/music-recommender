@@ -88,6 +88,30 @@ with tempfile.TemporaryDirectory() as directory:
             assert set(pipe.parent.iterdir()) == {pipe, alias}
 
 
+# Compare preflight with the running snapshot, including repeated feedback rows.
+with tempfile.TemporaryDirectory() as directory:
+    log = Path(directory) / "server.log"
+    feedback = Path(directory) / "feedback.tsv"
+    for rows, listeners, exclusions in [
+        (None, 0, 0),
+        ("", 0, 0),
+        ("maya\tt03\nmaya\tt04\n", 1, 2),
+        ("maya\tt03\ntheo\tt04\ntheo\tt04\n", 2, 2),
+    ]:
+        options = []
+        if rows is not None:
+            feedback.write_text("user_id\ttrack_id\n" + rows)
+            options = ["--feedback", feedback]
+            report = subprocess.check_output([*command, "validate", *options, "--feedback-listeners",
+                                              "--format", "json"], timeout=10)
+            assert json.loads(report)["feedbackListeners"] == listeners
+        with serve(log, *options) as port:
+            metrics = get(port, "/metrics").decode().splitlines()
+            for name, count in [("music_feedback_listeners", listeners), ("music_feedback_exclusions", exclusions)]:
+                assert f"# TYPE {name} gauge" in metrics
+                assert [line for line in metrics if line.startswith(name)] == [f"{name} {count}"]
+
+
 # A stale catalog must fail before the feedback writer opens its target or lock.
 with tempfile.TemporaryDirectory() as directory:
     target = Path(directory) / "feedback.tsv"

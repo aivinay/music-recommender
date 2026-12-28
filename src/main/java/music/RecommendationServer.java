@@ -66,7 +66,8 @@ final class RecommendationServer implements AutoCloseable {
             copied.put(listener, hidden);
         });
         var feedback = Map.copyOf(copied);
-        long exclusions = feedback.values().stream().mapToLong(Set::size).sum();
+        var feedbackSizes = feedback.values().stream().filter(ids -> !ids.isEmpty())
+                .mapToLong(Set::size).summaryStatistics();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         var service = new RecommendationServer(server);
         String versionJson = "{\"revision\":" + RecommendationJson.quote(Main.revision()) + "}";
@@ -83,8 +84,8 @@ final class RecommendationServer implements AutoCloseable {
                     reply(exchange, 405, readiness ? "{\"error\":\"GET or HEAD required\"}" : "{\"error\":\"GET required\"}");
                 } else if (path.equals("/metrics")) {
                     reply(exchange, 200, "text/plain; version=0.0.4; charset=utf-8",
-                            service.metrics.render(model, exclusions, service.workers.getQueue().size(),
-                                    service.workers.getActiveCount()));
+                            service.metrics.render(model, feedbackSizes.getSum(), feedbackSizes.getCount(),
+                                    service.workers.getQueue().size(), service.workers.getActiveCount()));
                 } else if (path.equals("/version")) {
                     reply(exchange, 200, versionJson);
                 } else if (readiness) {

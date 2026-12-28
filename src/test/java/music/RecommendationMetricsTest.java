@@ -21,7 +21,7 @@ public final class RecommendationMetricsTest {
             metrics.record(400, 0, nanos + 1);
             totalNanos += 2 * nanos + 1;
         }
-        var lines = metrics.render(EMPTY_MODEL, 0, 0, 0).lines().toList();
+        var lines = metrics.render(EMPTY_MODEL, 0, 0, 0, 0).lines().toList();
         String name = "music_recommendation_duration_seconds";
         for (int i = 0; i < bounds.length; i++) {
             String bucket = name + "_bucket{le=\"" + bounds[i] / 1000.0 + "\"} " + (2 * i + 1);
@@ -48,7 +48,7 @@ public final class RecommendationMetricsTest {
 
     private static void assertStartTime(RecommendationMetrics metrics, long expected) {
         String name = "music_server_start_time_seconds";
-        var lines = metrics.render(EMPTY_MODEL, 0, 0, 0).lines().toList();
+        var lines = metrics.render(EMPTY_MODEL, 0, 0, 0, 0).lines().toList();
         var samples = lines.stream().filter(line -> line.startsWith(name)).toList();
         if (!samples.equals(List.of(name + " " + expected)) || !lines.contains("# TYPE " + name + " gauge")
                 || lines.stream().noneMatch(line -> line.startsWith("# HELP " + name + " "))) {
@@ -96,7 +96,7 @@ public final class RecommendationMetricsTest {
     }
 
     private static void assertWorkers(RecommendationMetrics metrics, ThreadPoolExecutor pool, int queued, int active) {
-        var lines = metrics.render(EMPTY_MODEL, 0, pool.getQueue().size(), pool.getActiveCount()).lines().toList();
+        var lines = metrics.render(EMPTY_MODEL, 0, 0, pool.getQueue().size(), pool.getActiveCount()).lines().toList();
         if (!lines.contains("music_http_queue_depth " + queued) || !lines.contains("music_http_active_workers " + active)) {
             throw new AssertionError("Expected " + queued + " queued tasks and " + active + " active workers");
         }
@@ -104,7 +104,7 @@ public final class RecommendationMetricsTest {
 
     private static void assertCallerRuns(RecommendationMetrics metrics, int expected) {
         String sample = "music_http_caller_runs_total " + expected;
-        if (metrics.render(EMPTY_MODEL, 0, 0, 0).lines().noneMatch(sample::equals)) {
+        if (metrics.render(EMPTY_MODEL, 0, 0, 0, 0).lines().noneMatch(sample::equals)) {
             throw new AssertionError("Expected " + sample);
         }
     }

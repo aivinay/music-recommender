@@ -213,7 +213,7 @@ The `music_http_caller_runs_total` counter starts at zero. When both HTTP worker
 
 The `music_catalog_tracks` and `music_listening_rows` gauges report the number of catalog tracks and aggregated listening rows in the running snapshot. A listener who played one track ten times contributes one listening row. The `music_catalog_tracks_with_history` gauge counts each catalog track with at least one listening row once, even if several listeners played it. Compare it with `music_catalog_tracks` to check snapshot coverage. A header-only history gives zero covered tracks. The `music_history_listeners` gauge counts each distinct listener ID with at least one row in the loaded history. A header-only history gives zero. Feedback entries and incoming requests do not add listeners to this gauge.
 
-The `music_feedback_exclusions` gauge counts distinct listener-track pairs loaded at startup. Repeated rows for one pair count once. Two listeners hiding the same track count as two exclusions. The gauge is zero when feedback is omitted or the file contains only a header.
+The `music_feedback_exclusions` gauge counts distinct listener-track pairs loaded at startup. Repeated rows for one pair count once. Two listeners hiding the same track count as two exclusions. The `music_feedback_listeners` gauge counts distinct listeners with at least one loaded exclusion. Compare it with `feedbackListeners` from `validate --feedback feedback.tsv --feedback-listeners --format json` using the same feedback file. Both gauges are zero when feedback is omitted or the file contains only a header.
 
 Scrape `curl -fsS "${base_url}/metrics"` for recommendation request counts since startup. For example, after two successful recommendation requests and one invalid request:
 
