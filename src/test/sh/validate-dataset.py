@@ -50,6 +50,23 @@ with tempfile.TemporaryDirectory() as directory:
         assert result.returncode == 1 and not result.stdout, result
         assert f"{history}:{line}: Expected UTF-8 text" in result.stderr, result.stderr
 
+    feedback = Path(directory) / "restricted feedback.tsv"
+    feedback.write_text("user_id\ttrack_id\nmaya\tt03\n")
+    feedback.chmod(0)
+    try:
+        # A privileged account may still be able to open a mode-000 file.
+        try:
+            feedback.read_bytes()
+        except PermissionError:
+            denied = validate("--feedback", feedback, "--format", "json")
+            assert denied.returncode == 1 and not denied.stdout, denied
+            assert f"{feedback}: access denied" in denied.stderr, denied.stderr
+        else:
+            assert summary("--feedback", feedback, "--feedback-count")["feedbackRows"] == 1
+    finally:
+        feedback.chmod(0o600)
+    assert summary("--feedback", feedback, "--feedback-count")["feedbackRows"] == 1
+
     for option in ("--tracks", "--listens", "--events", "--feedback"):
         missing = Path(directory) / "not yet created.tsv"
         result = validate(option, missing, "--format", "json")
