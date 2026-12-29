@@ -3,6 +3,7 @@ package music;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -390,6 +391,9 @@ public final class Main {
         } catch (IllegalArgumentException e) {
             err.println("Error: " + e.getMessage());
             return 2;
+        } catch (NoSuchFileException e) {
+            err.println("Could not read music data: " + e.getFile() + ": file not found");
+            return 1;
         } catch (IOException e) {
             err.println("Could not read music data: " + e.getMessage());
             return 1;

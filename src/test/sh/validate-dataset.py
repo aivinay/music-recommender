@@ -51,6 +51,12 @@ with tempfile.TemporaryDirectory() as directory:
         assert f"{history}:{line}: Expected UTF-8 text" in result.stderr, result.stderr
 
     for option in ("--tracks", "--listens", "--events", "--feedback"):
+        missing = Path(directory) / "not yet created.tsv"
+        result = validate(option, missing, "--format", "json")
+        assert result.returncode == 1 and not result.stdout, result
+        assert f"{missing}: file not found" in result.stderr, result.stderr
+        assert not missing.exists()
+
         empty = validate(option, "", "--format", "json")
         assert empty.returncode == 2 and not empty.stdout, empty
         assert f"{option} requires a nonempty file path" in empty.stderr, empty.stderr
