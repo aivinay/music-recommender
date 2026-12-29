@@ -384,6 +384,8 @@ The benchmark compares one peer with 20,000 peers. On a two-track catalog, it ch
 
 ## Evaluate recommendations
 
+To score the same artist cap used for recommendations, run `java -jar build/music-recommender.jar evaluate --limit 5 --max-per-artist 1 --format json`. Both the personalized and popularity rankings skip additional tracks by an artist before scoring the top five. Artist names are matched case-insensitively. The same option works with chronological evaluation. JSON reports record an explicitly supplied cap in `maxPerArtist`.
+
 `evaluate --limit K` hides one track per listener who has played at least two distinct tracks. It sorts each listener's track IDs and uses the listener ID to seed a reproducible choice. Both rankings use the same training data with all held-out plays removed. Both exclude tracks the listener still has in training.
 
 **HitRate@K** is the fraction of eligible listeners whose hidden track appears in their top K. **MRR@K** averages the reciprocal of its rank, counting a miss as zero. This split measures recovery of a known interest.

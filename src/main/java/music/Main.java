@@ -33,7 +33,7 @@ public final class Main {
               --listener=ID     Literal listener ID for recommend, hide, or unhide
               --limit N         Maximum recommendations (default 5)
               --seed-track ID   Favorite track for recommend (repeatable, also --seed-track=ID)
-              --max-per-artist N  Maximum tracks per artist for recommend (default unlimited)
+              --max-per-artist N  Maximum tracks per artist for recommend or evaluate (default unlimited)
               --port N          HTTP port for serve (default 8080, 0 for ephemeral)
               --expect-events-sha256 HEX  Verify the event file for validate or evaluate
               --expect-tracks-sha256 HEX  Verify the catalog before using it
@@ -217,7 +217,9 @@ public final class Main {
                         seeds.add(value);
                     }
                     case "--max-per-artist" -> {
-                        if (user == null) throw new IllegalArgumentException("--max-per-artist requires recommend");
+                        if (user == null && !args[0].equals("evaluate")) {
+                            throw new IllegalArgumentException("--max-per-artist requires recommend or evaluate");
+                        }
                         maxPerArtist = parsePositive(option, value);
                     }
                     case "--limit" -> limit = parsePositive(option, value);
@@ -225,6 +227,8 @@ public final class Main {
                 }
             }
 
+            boolean reportArtistCap = seenOptions.contains("--max-per-artist");
+            String capField = reportArtistCap ? ",\"maxPerArtist\":" + maxPerArtist : "";
             String expectedEvents = expectedDigests.get("--expect-events-sha256");
             if (expectedEvents != null && events == null) {
                 throw new IllegalArgumentException("--expect-events-sha256 requires --events FILE");
@@ -292,13 +296,14 @@ public final class Main {
                     throw new IllegalArgumentException("Use --events and --cutoff together with evaluate, without --listens");
                 }
                 var catalog = MusicData.loadCatalog(tracks, expectedTracks);
-                var report = Evaluator.evaluateDiscoveryFile(catalog, events, cutoff, limit, expectedEvents);
+                var report = Evaluator.evaluateDiscoveryFile(catalog, events, cutoff, limit, maxPerArtist, expectedEvents);
                 if (jsonReport) {
                     String fields = ",\"cutoff\":\"" + cutoff + "\",\"missingTraining\":" + report.missingTraining()
                             + ",\"missingDiscovery\":" + report.missingDiscovery();
-                    printJsonEvaluation(report.rankings(), limit, "chronological", fields, out);
+                    printJsonEvaluation(report.rankings(), limit, "chronological", fields + capField, out);
                     return reportStatus(out, err);
                 }
+                if (reportArtistCap) out.println("Max per artist: " + maxPerArtist);
                 out.println("Eligible listeners: " + report.rankings().listeners());
                 out.println("Skipped without training history: " + report.missingTraining());
                 out.println("Skipped without future discovery: " + report.missingDiscovery());
@@ -359,11 +364,12 @@ public final class Main {
                     return 1;
                 }
             } else if (user == null) {
-                var aggregate = Evaluator.evaluateAggregate(data, limit);
+                var aggregate = Evaluator.evaluateAggregate(data, limit, maxPerArtist);
                 if (jsonReport) {
                     printJsonEvaluation(aggregate.rankings(), limit, "aggregate",
-                            ",\"insufficientHistory\":" + aggregate.insufficientHistory(), out);
+                            ",\"insufficientHistory\":" + aggregate.insufficientHistory() + capField, out);
                 } else {
+                    if (reportArtistCap) out.println("Max per artist: " + maxPerArtist);
                     printEvaluation(aggregate, limit, out);
                 }
             } else {

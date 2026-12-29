@@ -160,3 +160,29 @@ with tempfile.TemporaryDirectory() as directory:
                     ["--expect-history-sha256", expected, "--events", "missing.tsv", "--cutoff", "2026-01-01T00:00:00Z"]):
         result = subprocess.run(command + invalid, capture_output=True, text=True, timeout=10)
         assert result.returncode == 2 and not result.stdout and "--expect-history-sha256" in result.stderr, result
+
+# The two highest-ranked unheard tracks share an artist (with different casing).
+# With a cap of one, the held-out track moves into the second slot in both models.
+with tempfile.TemporaryDirectory() as directory:
+    tracks = Path(directory) / "tracks.tsv"
+    history = Path(directory) / "history.tsv"
+    plays = Path(directory) / "events.tsv"
+    tracks.write_text("id\ttitle\tartist\tgenre\na\tA\tBand\tG\nb\tB\tBAND\tG\n"
+                      "c\tC\tOther\tG\nx\tX\tTraining\tG\n")
+    history.write_text("user_id\ttrack_id\tplays\nmaya\tx\t1\nmaya\tc\t1\n")
+    cutoff = "2026-01-01T00:00:00Z"
+    plays.write_text("user_id\ttrack_id\tplayed_at\nmaya\tx\t2025-12-31T00:00:00Z\n"
+                     f"maya\tc\t{cutoff}\n")
+    for split in (["--listens", history], ["--events", plays, "--cutoff", cutoff]):
+        args = evaluate + ["--tracks", tracks, "--limit", "2", *split]
+        plain = json.loads(subprocess.check_output(args + ["--format", "json"]))
+        capped = args + ["--max-per-artist", "1"]
+        result = json.loads(subprocess.check_output(capped + ["--format", "json"]))
+        assert "maxPerArtist" not in plain and result["maxPerArtist"] == 1
+        for model in ("personalized", "popularity"):
+            assert plain[model] == {"hitRate": 0, "mrr": 0}, plain
+            assert result[model] == {"hitRate": 1, "mrr": 0.5}, result
+        assert "Max per artist: 1" in subprocess.check_output(capped, text=True).splitlines()
+        for bad_cap in ("0", "-1", "many"):
+            invalid = subprocess.run(args + ["--max-per-artist", bad_cap], capture_output=True)
+            assert invalid.returncode == 2 and not invalid.stdout and b"--max-per-artist" in invalid.stderr

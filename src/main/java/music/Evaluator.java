@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -39,23 +40,28 @@ public final class Evaluator {
             }
             builder.add(event);
         }
-        return scoreDiscovery(tracks, builder.finishForScoring(), limit);
+        return scoreDiscovery(tracks, builder.finishForScoring(), limit, Integer.MAX_VALUE);
     }
 
     static DiscoveryReport evaluateDiscoveryFile(List<Track> tracks, Path events, Instant cutoff, int limit,
                                                   String expectedEventsSha256)
             throws IOException {
+        return evaluateDiscoveryFile(tracks, events, cutoff, limit, Integer.MAX_VALUE, expectedEventsSha256);
+    }
+
+    static DiscoveryReport evaluateDiscoveryFile(List<Track> tracks, Path events, Instant cutoff, int limit,
+                                                 int maxPerArtist, String expectedEventsSha256) throws IOException {
         requirePositiveLimit(limit);
         var builder = new DiscoverySplit.Builder(cutoff);
         MusicData.forEachEvent(events, tracks, builder::add, expectedEventsSha256);
-        return scoreDiscovery(tracks, builder.finishForScoring(), limit);
+        return scoreDiscovery(tracks, builder.finishForScoring(), limit, maxPerArtist);
     }
 
-    private static DiscoveryReport scoreDiscovery(List<Track> tracks, DiscoverySplit split, int limit) {
+    private static DiscoveryReport scoreDiscovery(List<Track> tracks, DiscoverySplit split, int limit, int maxPerArtist) {
         if (split.targets().isEmpty()) {
             return new DiscoveryReport(EMPTY_REPORT, split.missingTraining(), split.missingDiscovery());
         }
-        Report rankings = score(new MusicData(tracks, split.training()), split.targets(), limit);
+        Report rankings = score(new MusicData(tracks, split.training()), split.targets(), limit, maxPerArtist);
         return new DiscoveryReport(rankings, split.missingTraining(), split.missingDiscovery());
     }
 
@@ -71,7 +77,7 @@ public final class Evaluator {
         }
     }
 
-    private static Report score(MusicData training, Map<String, String> heldOut, int limit) {
+    private static Report score(MusicData training, Map<String, String> heldOut, int limit, int maxPerArtist) {
         int listeners = heldOut.size();
         Map<String, Set<String>> heard = new HashMap<>();
         for (String user : heldOut.keySet()) heard.put(user, new HashSet<>());
@@ -83,9 +89,9 @@ public final class Evaluator {
         }
 
         Recommender recommender = new Recommender(training);
-        List<String> popular = training.tracks().stream().map(Track::id)
-                .sorted(Comparator.<String>comparingLong(id -> playCounts.getOrDefault(id, 0L))
-                        .reversed().thenComparing(Comparator.naturalOrder()))
+        List<Track> popular = training.tracks().stream()
+                .sorted(Comparator.<Track>comparingLong(track -> playCounts.getOrDefault(track.id(), 0L))
+                        .reversed().thenComparing(Track::id))
                 .toList();
 
         Tally personalized = new Tally();
@@ -93,7 +99,7 @@ public final class Evaluator {
         for (var entry : heldOut.entrySet()) {
             String user = entry.getKey();
             String target = entry.getValue();
-            var picks = recommender.recommend(user, limit);
+            var picks = recommender.recommend(user, limit, maxPerArtist);
             for (int i = 0; i < picks.size(); i++) {
                 if (target.equals(picks.get(i).track().id())) {
                     personalized.hit(i + 1);
@@ -102,8 +108,16 @@ public final class Evaluator {
             }
             Set<String> excluded = heard.get(user);
             int rank = 0;
-            for (String id : popular) {
+            Map<String, Integer> artistCounts = maxPerArtist < limit ? new HashMap<>() : Map.of();
+            for (Track track : popular) {
+                String id = track.id();
                 if (excluded.contains(id)) continue;
+                if (maxPerArtist < limit) {
+                    String artist = track.artist().toLowerCase(Locale.ROOT);
+                    int count = artistCounts.getOrDefault(artist, 0);
+                    if (count == maxPerArtist) continue;
+                    artistCounts.put(artist, count + 1);
+                }
                 rank++;
                 if (target.equals(id)) {
                     baseline.hit(rank);
@@ -118,6 +132,10 @@ public final class Evaluator {
     }
 
     static AggregateReport evaluateAggregate(MusicData data, int limit) {
+        return evaluateAggregate(data, limit, Integer.MAX_VALUE);
+    }
+
+    static AggregateReport evaluateAggregate(MusicData data, int limit, int maxPerArtist) {
         requirePositiveLimit(limit);
         Map<String, List<String>> byUser = new HashMap<>();
         for (Listening row : data.history()) {
@@ -151,7 +169,7 @@ public final class Evaluator {
         List<Listening> training = data.history().stream()
                 .filter(row -> !row.trackId().equals(heldOut.get(row.userId())))
                 .toList();
-        Report rankings = score(new MusicData(data.tracks(), training), heldOut, limit);
+        Report rankings = score(new MusicData(data.tracks(), training), heldOut, limit, maxPerArtist);
         return new AggregateReport(rankings, insufficientHistory);
     }
 

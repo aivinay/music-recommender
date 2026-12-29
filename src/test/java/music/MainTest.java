@@ -82,7 +82,7 @@ public final class MainTest {
                 Result error = run("recommend", "maya", "--max-per-artist", invalid);
                 check(error.status() == 2 && error.err().contains("--max-per-artist"), "Invalid artist cap");
             }
-            check(run("evaluate", "--max-per-artist", "1").status() == 2, "Artist cap requires recommend");
+            check(run("serve", "--max-per-artist", "1").status() == 2, "Artist cap is unsupported by serve");
             String[] recommend = {"recommend", "alex lee", "--tracks", tracks.toString(),
                     "--listens", listens.toString(), "--limit", "1"};
             Result result = run(recommend);
