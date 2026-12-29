@@ -5,6 +5,8 @@ final class RecommendationMetrics {
     private static final int[] BOUNDS_MS = {1, 5, 10, 25, 50, 100, 250, 500, 1000};
     private final long[] buckets = new long[BOUNDS_MS.length];
     private final long startTimeSeconds;
+    private final int defaultLimit;
+    private final int defaultMaxPerArtist;
     private long callerRuns;
     private long successful;
     private long rejected;
@@ -12,7 +14,9 @@ final class RecommendationMetrics {
     private long returnedTracks;
     private double totalSeconds;
 
-    RecommendationMetrics(long startTimeSeconds) {
+    RecommendationMetrics(long startTimeSeconds, int defaultLimit, int defaultMaxPerArtist) {
+        this.defaultLimit = defaultLimit;
+        this.defaultMaxPerArtist = defaultMaxPerArtist;
         this.startTimeSeconds = startTimeSeconds;
     }
 
@@ -61,6 +65,12 @@ final class RecommendationMetrics {
                 .append("# HELP music_server_start_time_seconds Unix timestamp in seconds when this server instance started.\n")
                 .append("# TYPE music_server_start_time_seconds gauge\n")
                 .append("music_server_start_time_seconds ").append(startTimeSeconds).append('\n')
+                .append("# HELP music_recommendation_default_limit Maximum tracks returned when a request omits limit.\n")
+                .append("# TYPE music_recommendation_default_limit gauge\n")
+                .append("music_recommendation_default_limit ").append(defaultLimit).append('\n')
+                .append("# HELP music_recommendation_default_max_per_artist Startup artist cap, or zero when omitted.\n")
+                .append("# TYPE music_recommendation_default_max_per_artist gauge\n")
+                .append("music_recommendation_default_max_per_artist ").append(defaultMaxPerArtist).append('\n')
                 .append("# HELP music_http_caller_runs_total HTTP tasks run by the submitting thread when the worker queue is full.\n")
                 .append("# TYPE music_http_caller_runs_total counter\n")
                 .append("music_http_caller_runs_total ").append(callerRuns).append('\n')

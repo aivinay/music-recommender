@@ -19,11 +19,12 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 final class RecommendationServer implements AutoCloseable {
-    private final RecommendationMetrics metrics = new RecommendationMetrics(Instant.now().getEpochSecond());
+    private final RecommendationMetrics metrics;
     private final HttpServer server;
     private final ThreadPoolExecutor workers;
 
-    private RecommendationServer(HttpServer server) {
+    private RecommendationServer(HttpServer server, int defaultLimit, int defaultMaxPerArtist) {
+        metrics = new RecommendationMetrics(Instant.now().getEpochSecond(), defaultLimit, defaultMaxPerArtist);
         this.server = server;
         workers = newWorkers(metrics);
         server.setExecutor(workers);
@@ -59,7 +60,7 @@ final class RecommendationServer implements AutoCloseable {
 
     static RecommendationServer start(Recommender model, int port, int defaultLimit,
                                       Map<String, Set<String>> hiddenByListener) throws IOException {
-        return start(model, port, defaultLimit, Integer.MAX_VALUE, hiddenByListener);
+        return start(model, port, defaultLimit, 0, hiddenByListener);
     }
 
     static RecommendationServer start(Recommender model, int port, int defaultLimit, int defaultMaxPerArtist,
@@ -74,7 +75,8 @@ final class RecommendationServer implements AutoCloseable {
         var feedbackSizes = feedback.values().stream().filter(ids -> !ids.isEmpty())
                 .mapToLong(Set::size).summaryStatistics();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
-        var service = new RecommendationServer(server);
+        var service = new RecommendationServer(server, defaultLimit, defaultMaxPerArtist);
+        int rankingCap = defaultMaxPerArtist == 0 ? Integer.MAX_VALUE : defaultMaxPerArtist;
         String versionJson = "{\"revision\":" + RecommendationJson.quote(Main.revision()) + "}";
         server.createContext("/", exchange -> {
             try {
@@ -96,7 +98,7 @@ final class RecommendationServer implements AutoCloseable {
                 } else if (readiness) {
                     reply(exchange, 200, "{\"status\":\"ready\"}");
                 } else {
-                    service.handle(exchange, model, defaultLimit, defaultMaxPerArtist, feedback);
+                    service.handle(exchange, model, defaultLimit, rankingCap, feedback);
                 }
             } finally {
                 exchange.close();

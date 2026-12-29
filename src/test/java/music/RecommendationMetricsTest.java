@@ -14,7 +14,7 @@ public final class RecommendationMetricsTest {
         testDatasetGauges();
         testStartTime();
         testCallerRuns();
-        var metrics = new RecommendationMetrics(1234);
+        var metrics = new RecommendationMetrics(1234, 5, 0);
         int[] bounds = {1, 5, 10, 25, 50, 100, 250, 500, 1000};
         long totalNanos = 0;
         for (int bound : bounds) {
@@ -41,7 +41,7 @@ public final class RecommendationMetricsTest {
 
     private static void testDatasetGauges() throws Exception {
         var data = MusicData.load(Path.of("examples/tracks.tsv"), Path.of("examples/listens.tsv"));
-        var lines = new RecommendationMetrics(0).render(new Recommender(data), 2, 1, 0, 0).lines().toList();
+        var lines = new RecommendationMetrics(0, 5, 0).render(new Recommender(data), 2, 1, 0, 0).lines().toList();
         assertGauge(lines, "music_catalog_tracks", 14,
                 "Tracks in the loaded catalog.");
         assertGauge(lines, "music_listening_rows", 24,
@@ -61,8 +61,8 @@ public final class RecommendationMetricsTest {
     }
 
     private static void testStartTime() {
-        var first = new RecommendationMetrics(100);
-        var later = new RecommendationMetrics(200);
+        var first = new RecommendationMetrics(100, 5, 0);
+        var later = new RecommendationMetrics(200, 5, 0);
         assertStartTime(first, 100);
         first.record(200, 1, 1000);
         assertStartTime(later, 200);
@@ -80,7 +80,7 @@ public final class RecommendationMetricsTest {
     }
 
     private static void testCallerRuns() throws Exception {
-        var metrics = new RecommendationMetrics(1234);
+        var metrics = new RecommendationMetrics(1234, 5, 0);
         var pool = RecommendationServer.newWorkers(metrics);
         var release = new CountDownLatch(1);
         var started = new CountDownLatch(2);

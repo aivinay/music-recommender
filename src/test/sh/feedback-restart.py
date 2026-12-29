@@ -73,17 +73,32 @@ def check_snapshot(port, track, exclusions):
     assert f"music_feedback_exclusions {exclusions}" in metrics, metrics
 
 
+def check_ranking_defaults(port, limit, artist_cap):
+    lines = get(port, "/metrics").decode().splitlines()
+    for name, value in [("music_recommendation_default_limit", limit),
+                        ("music_recommendation_default_max_per_artist", artist_cap)]:
+        assert f"# TYPE {name} gauge" in lines
+        assert [line for line in lines if line.startswith(name)] == [f"{name} {value}"]
+
+
 # The demo catalog has repeated artists, so the two policies yield different rankings.
 with tempfile.TemporaryDirectory() as directory:
     log = Path(directory) / "server.log"
+    with serve(log) as port:
+        check_ranking_defaults(port, 5, 0)
+    with serve(log, "--max-per-artist", "2147483647") as port:
+        check_ranking_defaults(port, 5, 2147483647)
     rank = [*command, "recommend", "newcomer", "--limit", "14", "--format", "json"]
     one = json.loads(subprocess.check_output([*rank, "--max-per-artist", "1"], timeout=10))
     two = json.loads(subprocess.check_output([*rank, "--max-per-artist", "2"], timeout=10))
     assert len(one["recommendations"]) < len(two["recommendations"])
     with serve(log, "--limit", "14", "--max-per-artist", "1") as port:
+        check_ranking_defaults(port, 14, 1)
         path = "/recommendations?user=newcomer"
         assert json.loads(get(port, path)) == one
         assert json.loads(get(port, path + "&max-per-artist=2")) == two
+        assert len(json.loads(get(port, path + "&limit=2"))["recommendations"]) == 2
+        check_ranking_defaults(port, 14, 1)
         assert json.loads(get(port, path)) == one
 
 

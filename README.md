@@ -205,6 +205,8 @@ curl -fsS "${base_url}/recommendations?user=maya&limit=1"
 
 After startup, `curl -fsS "${base_url}/ready"` returns `{"status":"ready"}` when the model is loaded and the HTTP service is accepting requests. For a headers-only probe, run `curl --fail --head "${base_url}/ready"` and check for HTTP 200. Both readiness methods and the metrics endpoint send `Cache-Control: no-store` so each probe or scrape reaches the running process.
 
+To check the deployed ranking defaults, run `curl -fsS "${base_url}/metrics" | grep '^music_recommendation_default_'`. The `music_recommendation_default_limit` gauge reports the startup result limit (5 by default). The `music_recommendation_default_max_per_artist` gauge reports the supplied per-artist cap, or 0 for unlimited when the option was omitted. Request overrides affect only that ranking.
+
 The `music_http_active_workers` gauge estimates how many of the two HTTP pool threads are executing tasks. A metrics scrape can itself occupy one worker. Tasks running on the submitting thread are excluded.
 
 The `music_http_queue_depth` gauge reports how many HTTP tasks are waiting for a worker at scrape time. A depth of 1 means one task is queued in addition to any tasks already running.

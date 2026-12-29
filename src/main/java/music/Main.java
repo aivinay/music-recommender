@@ -345,7 +345,8 @@ public final class Main {
                 Map<String, Set<String>> hidden = feedback == null ? Map.of()
                         : MusicData.loadHiddenTracksByListener(feedback, data.tracks(), expectedFeedback);
                 try {
-                    var server = RecommendationServer.start(new Recommender(data), port, limit, maxPerArtist, hidden);
+                    var server = RecommendationServer.start(new Recommender(data), port, limit,
+                            reportArtistCap ? maxPerArtist : 0, hidden);
                     out.println("Listening on http://127.0.0.1:" + server.port());
                     if (out.checkError()) {
                         server.close();
