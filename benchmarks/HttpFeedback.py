@@ -1,6 +1,7 @@
 """Run with python3 benchmarks/HttpFeedback.py after make build."""
 from http.client import HTTPConnection
 import json
+from math import ceil
 from pathlib import Path
 from queue import Empty, Queue
 import re
@@ -95,7 +96,9 @@ with tempfile.TemporaryDirectory() as directory:
                 if iteration >= 15:
                     timings[user].append(elapsed)
         for user, samples in timings.items():
-            print(f"{user}: median {median(samples) / 1e6:.3f} ms per request")
+            p95 = sorted(samples)[ceil(0.95 * len(samples)) - 1]
+            print(f"{user}: {len(samples)} samples, median {median(samples) / 1e6:.3f} ms, "
+                  f"p95 {p95 / 1e6:.3f} ms per request")
     finally:
         server.terminate()
         try:

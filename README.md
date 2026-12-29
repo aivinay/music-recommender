@@ -362,11 +362,11 @@ The script starts a loopback server with a temporary catalog of 20,001 tracks an
 After 15 warmup requests per listener, the script prints two lines:
 
 ```text
-unfiltered: median ... ms per request
-filtered: median ... ms per request
+unfiltered: 30 samples, median ... ms, p95 ... ms per request
+filtered: 30 samples, median ... ms, p95 ... ms per request
 ```
 
-Each median covers 30 requests for that listener. Elapsed time includes establishing the loopback connection, serving the ranking, and reading the full response body. Use the medians to compare end-to-end request times on the same machine. They do not isolate model latency or define a pass/fail threshold.
+Each summary covers 30 measured requests for that listener. The nearest-rank p95 is the 29th value in ascending order (rank rounded up), so only one observation lies above that rank. With so few samples, tail estimates can vary substantially between runs. Elapsed time includes establishing the loopback connection, serving the ranking, and reading the full response body. Use the medians to compare end-to-end request times on the same machine. They do not isolate model latency or define a pass/fail threshold.
 
 ## Ranking
 
