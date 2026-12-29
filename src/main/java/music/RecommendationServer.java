@@ -59,6 +59,11 @@ final class RecommendationServer implements AutoCloseable {
 
     static RecommendationServer start(Recommender model, int port, int defaultLimit,
                                       Map<String, Set<String>> hiddenByListener) throws IOException {
+        return start(model, port, defaultLimit, Integer.MAX_VALUE, hiddenByListener);
+    }
+
+    static RecommendationServer start(Recommender model, int port, int defaultLimit, int defaultMaxPerArtist,
+                                      Map<String, Set<String>> hiddenByListener) throws IOException {
         Map<String, Set<String>> copied = new HashMap<>();
         hiddenByListener.forEach((listener, ids) -> {
             var hidden = Set.copyOf(ids);
@@ -91,7 +96,7 @@ final class RecommendationServer implements AutoCloseable {
                 } else if (readiness) {
                     reply(exchange, 200, "{\"status\":\"ready\"}");
                 } else {
-                    service.handle(exchange, model, defaultLimit, feedback);
+                    service.handle(exchange, model, defaultLimit, defaultMaxPerArtist, feedback);
                 }
             } finally {
                 exchange.close();
@@ -101,14 +106,13 @@ final class RecommendationServer implements AutoCloseable {
         return service;
     }
 
-    private void handle(HttpExchange exchange, Recommender model, int limit,
-                               Map<String, Set<String>> hiddenByListener) throws IOException {
+    private void handle(HttpExchange exchange, Recommender model, int limit, int maxPerArtist,
+                        Map<String, Set<String>> hiddenByListener) throws IOException {
         long started = System.nanoTime();
         int status;
         String result;
         int pickCount = 0;
         String user = null;
-        int maxPerArtist = Integer.MAX_VALUE;
         List<String> seeds = new ArrayList<>();
         String query = exchange.getRequestURI().getRawQuery();
         try {

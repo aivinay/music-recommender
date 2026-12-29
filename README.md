@@ -277,6 +277,14 @@ curl -fsS --get --data-urlencode "user=$listener" "$base_url/recommendations"
 
 Curl encodes the literal plus as `%2B`. A bare `+` in the query represents a space, so it can select a different listener. Malformed UTF-8 in a query parameter returns HTTP 400 with `{"error":"Query parameter contains invalid UTF-8"}`.
 
+To use the artist cap from an offline evaluation as the server default, start the demo from the repository root:
+
+```sh
+java -jar build/music-recommender.jar serve --port 8080 --limit 5 --max-per-artist 1
+```
+
+Requests to `/recommendations?user=maya` now return at most one track per artist. Adding `&max-per-artist=2` overrides the cap for that request. Omitting the startup option keeps the default unlimited.
+
 If a parameter name is misspelled, the service returns HTTP 400 with a JSON error. For example, `limti=1` produces `{"error":"Unknown query parameter 'limti'"}`. Correct it to `limit=1` and retry. Supply `user`, `limit`, and `max-per-artist` at most once each. Repeating one returns HTTP 400 and names the duplicate. Only `seed-track` may repeat.
 
 ## Supply your own music

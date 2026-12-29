@@ -82,7 +82,11 @@ public final class MainTest {
                 Result error = run("recommend", "maya", "--max-per-artist", invalid);
                 check(error.status() == 2 && error.err().contains("--max-per-artist"), "Invalid artist cap");
             }
-            check(run("serve", "--max-per-artist", "1").status() == 2, "Artist cap is unsupported by serve");
+            for (String invalid : java.util.List.of("0", "-1", "abc")) {
+                Result error = run("serve", "--max-per-artist", invalid);
+                check(error.status() == 2 && error.out().isEmpty() && error.err().contains("--max-per-artist"),
+                        "Invalid server default artist cap");
+            }
             String[] recommend = {"recommend", "alex lee", "--tracks", tracks.toString(),
                     "--listens", listens.toString(), "--limit", "1"};
             Result result = run(recommend);

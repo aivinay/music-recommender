@@ -73,6 +73,20 @@ def check_snapshot(port, track, exclusions):
     assert f"music_feedback_exclusions {exclusions}" in metrics, metrics
 
 
+# The demo catalog has repeated artists, so the two policies yield different rankings.
+with tempfile.TemporaryDirectory() as directory:
+    log = Path(directory) / "server.log"
+    rank = [*command, "recommend", "newcomer", "--limit", "14", "--format", "json"]
+    one = json.loads(subprocess.check_output([*rank, "--max-per-artist", "1"], timeout=10))
+    two = json.loads(subprocess.check_output([*rank, "--max-per-artist", "2"], timeout=10))
+    assert len(one["recommendations"]) < len(two["recommendations"])
+    with serve(log, "--limit", "14", "--max-per-artist", "1") as port:
+        path = "/recommendations?user=newcomer"
+        assert json.loads(get(port, path)) == one
+        assert json.loads(get(port, path + "&max-per-artist=2")) == two
+        assert json.loads(get(port, path)) == one
+
+
 with tempfile.TemporaryDirectory() as directory:
     pipe = Path(directory) / "feedback.fifo"
     os.mkfifo(pipe)

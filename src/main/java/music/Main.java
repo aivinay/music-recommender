@@ -33,7 +33,7 @@ public final class Main {
               --listener=ID     Literal listener ID for recommend, hide, or unhide
               --limit N         Maximum recommendations (default 5)
               --seed-track ID   Favorite track for recommend (repeatable, also --seed-track=ID)
-              --max-per-artist N  Maximum tracks per artist for recommend or evaluate (default unlimited)
+              --max-per-artist N  Maximum tracks per artist for recommend, evaluate, or serve (default unlimited)
               --port N          HTTP port for serve (default 8080, 0 for ephemeral)
               --expect-events-sha256 HEX  Verify the event file for validate or evaluate
               --expect-tracks-sha256 HEX  Verify the catalog before using it
@@ -216,12 +216,7 @@ public final class Main {
                         if (!args[0].equals("recommend")) throw new IllegalArgumentException("--seed-track requires recommend");
                         seeds.add(value);
                     }
-                    case "--max-per-artist" -> {
-                        if (user == null && !args[0].equals("evaluate")) {
-                            throw new IllegalArgumentException("--max-per-artist requires recommend or evaluate");
-                        }
-                        maxPerArtist = parsePositive(option, value);
-                    }
+                    case "--max-per-artist" -> maxPerArtist = parsePositive(option, value);
                     case "--limit" -> limit = parsePositive(option, value);
                     default -> throw new IllegalArgumentException("unknown option: " + option);
                 }
@@ -350,7 +345,7 @@ public final class Main {
                 Map<String, Set<String>> hidden = feedback == null ? Map.of()
                         : MusicData.loadHiddenTracksByListener(feedback, data.tracks(), expectedFeedback);
                 try {
-                    var server = RecommendationServer.start(new Recommender(data), port, limit, hidden);
+                    var server = RecommendationServer.start(new Recommender(data), port, limit, maxPerArtist, hidden);
                     out.println("Listening on http://127.0.0.1:" + server.port());
                     if (out.checkError()) {
                         server.close();
