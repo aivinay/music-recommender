@@ -5,8 +5,8 @@ import sys
 import tempfile
 
 
-def compare(reference, actual):
-    return subprocess.run([sys.executable, "scripts/compare-reports.py", reference, actual],
+def compare(reference, actual, interpreter_args=()):
+    return subprocess.run([sys.executable, *interpreter_args, "scripts/compare-reports.py", reference, actual],
                           text=True, capture_output=True)
 
 
@@ -32,8 +32,17 @@ with tempfile.TemporaryDirectory() as directory:
         actual.write_text(invalid)
         assert compare(reference, actual).returncode != 0, invalid
 
-    actual.write_text('{"levels":' + '[' * 10_000 + '0' + ']' * 10_000 + '}')
+    # The accelerated decoder's nesting limit varies across Python builds.
+    # Use the standard Python scanner with a known limit for this regression.
+    driver = """
+import decimal, json, runpy, sys
+json.scanner.make_scanner = json.scanner.py_make_scanner
+sys.setrecursionlimit(120)
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+    actual.write_text('{"levels":' + '[' * 150 + '0' + ']' * 150 + '}')
     for left, right in [(reference, actual), (actual, reference)]:
-        result = compare(left, right)
+        result = compare(left, right, ("-c", driver))
         assert result.returncode == 1 and not result.stdout, result
         assert result.stderr.strip() == f"Invalid report {actual}: nesting is too deep", result
