@@ -180,6 +180,8 @@ else:
                 reference.write_text(saved)
                 check("", ready, version, diagnostic, ranking=body, reference=reference)
             reference.write_text(valid)
+            check("", ready, version, f'HTTP recommendation report differs from {reference} at "/recommendations/0/id"',
+                  ranking=valid.replace('"id":"a"', '"id":"changed"'), reference=reference)
             for status in (404, 503):
                 check("/recommendations?user=maya&limit=3", ready, version,
                       f"Expected HTTP 200 from /recommendations, got {status}",

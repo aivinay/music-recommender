@@ -22,7 +22,7 @@ def invalid_constant(text):
     raise ValueError(f"invalid JSON number {text}")
 
 
-def load_report(path):
+def load_report(path, label):
     try:
         with open(path, encoding="utf-8") as stream:
             report = json.load(stream, object_pairs_hook=unique_fields, parse_int=number,
@@ -31,9 +31,9 @@ def load_report(path):
             raise ValueError("expected a JSON object")
         return report
     except RecursionError:
-        sys.exit(f"Invalid report {path}: nesting is too deep")
+        sys.exit(f"Invalid {label}: nesting is too deep")
     except (OSError, ValueError, InvalidOperation) as error:
-        sys.exit(f"Invalid report {path}: {error}")
+        sys.exit(f"Invalid {label}: {error}")
 
 
 def difference_pointer(left, right):
@@ -53,16 +53,25 @@ def difference_pointer(left, right):
     return ""
 
 
-if len(sys.argv) != 3:
+http_ranking = len(sys.argv) == 4 and sys.argv[1] == "--http-ranking"
+if http_ranking:
+    reference, actual = sys.argv[2:]
+    left = load_report(actual, "HTTP ranking response")
+    right = load_report(reference, f"ranking reference {reference}")
+    subject = "HTTP recommendation report"
+elif len(sys.argv) == 3:
+    reference, actual = sys.argv[1:]
+    left = load_report(reference, f"report {reference}")
+    right = load_report(actual, f"report {actual}")
+    subject = actual
+else:
     sys.exit("Usage: python3 compare-reports.py REFERENCE ACTUAL")
 
-reference, actual = sys.argv[1:]
-left = load_report(reference)
-right = load_report(actual)
 try:
     if left != right:
         pointer = difference_pointer(left, right)
-        sys.exit(f"{actual} differs from {reference} at {json.dumps(pointer)}")
+        sys.exit(f"{subject} differs from {reference} at {json.dumps(pointer)}")
 except RecursionError:
-    sys.exit(f"Cannot compare {reference} and {actual}: nesting is too deep")
-print("true")
+    sys.exit(f"Cannot compare {reference} and {subject}: nesting is too deep")
+if not http_ranking:
+    print("true")

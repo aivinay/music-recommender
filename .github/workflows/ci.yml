@@ -33,7 +33,7 @@ jobs:
           java -jar music-recommender.jar evaluate --limit 3 --format json > reports/aggregate.json
           java -jar music-recommender.jar evaluate --limit 3 --format json \
             --events examples/chronological-plays.tsv --cutoff 2026-01-01T00:00:00Z > reports/chronological.json
-          cp ../src/test/sh/packaged-readiness.sh ../docs/QUICKSTART.md ../scripts/compare-reports.py .
+          cp ../scripts/packaged-readiness.sh ../docs/QUICKSTART.md ../scripts/compare-reports.py .
           sha256sum music-recommender.jar QUICKSTART.md packaged-readiness.sh compare-reports.py build-info.txt examples/*.tsv reports/*.json > music-recommender.jar.sha256
       - name: Upload the demo package
         if: github.event_name == 'push' && !github.event.deleted && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci/')) && matrix.java == '17'
