@@ -20,7 +20,7 @@ jobs:
           java-version: ${{ matrix.java }}
       - run: make test
       - name: Package the tested JAR and demo data
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.java == '17'
+        if: github.event_name == 'push' && !github.event.deleted && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci/')) && matrix.java == '17'
         working-directory: build
         run: |
           mkdir -p examples
@@ -36,7 +36,7 @@ jobs:
           cp ../src/test/sh/packaged-readiness.sh ../docs/QUICKSTART.md ../scripts/compare-reports.py .
           sha256sum music-recommender.jar QUICKSTART.md packaged-readiness.sh compare-reports.py build-info.txt examples/*.tsv reports/*.json > music-recommender.jar.sha256
       - name: Upload the demo package
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.java == '17'
+        if: github.event_name == 'push' && !github.event.deleted && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci/')) && matrix.java == '17'
         uses: actions/upload-artifact@v7
         with:
           name: music-recommender
@@ -54,7 +54,7 @@ jobs:
 
   verify-download:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && !github.event.deleted && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci/'))
     runs-on: ubuntu-latest
     defaults:
       run:
