@@ -50,6 +50,8 @@ jobs:
             build/examples/*.tsv
             build/reports/*.json
           if-no-files-found: error
+          # Zero uses the repository's configured retention on main.
+          retention-days: ${{ startsWith(github.ref, 'refs/heads/ci/') && 3 || 0 }}
           overwrite: true
 
   verify-download:

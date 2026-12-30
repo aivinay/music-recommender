@@ -64,7 +64,7 @@ With identical application sources, revision metadata, and JDK toolchain (includ
 
 ### Download a tested JAR
 
-To verify a candidate before advancing `main`, push it to a branch under `ci/`. In **Actions → Java CI**, select the push for that branch and commit. Check that both `test` and `verify-download` pass on Java 17 and 21. Each run has its own **music-recommender** artifact. Use the branch name and commit SHA on the run page to distinguish a candidate from the published `main` build.
+To verify a candidate before advancing `main`, push it to a branch under `ci/`. In **Actions → Java CI**, select the push for that branch and commit. Check that both `test` and `verify-download` pass on Java 17 and 21. Download the candidate artifact within three days of the run. Packages from `main` use the repository’s default retention period. Each run has its own **music-recommender** artifact. Use the branch name and commit SHA on the run page to distinguish a candidate from the published `main` build.
 
 In the repository’s **Actions → Java CI** tab, open a successful push run for `main`. Download **music-recommender** under **Artifacts** while signed in to GitHub. Extract the ZIP and run these commands from the extracted directory with Java 17 or newer:
 
