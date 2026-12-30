@@ -36,6 +36,23 @@ def load_report(path):
         sys.exit(f"Invalid report {path}: {error}")
 
 
+def difference_pointer(left, right):
+    """Locate a difference in two values already known to differ."""
+    if isinstance(left, dict) and isinstance(right, dict):
+        for key in sorted(left.keys() | right.keys()):
+            token = "/" + key.replace("~", "~0").replace("/", "~1")
+            if key not in left or key not in right:
+                return token
+            if left[key] != right[key]:
+                return token + difference_pointer(left[key], right[key])
+    if isinstance(left, list) and isinstance(right, list):
+        for index, (before, after) in enumerate(zip(left, right)):
+            if before != after:
+                return f"/{index}" + difference_pointer(before, after)
+        return f"/{min(len(left), len(right))}"
+    return ""
+
+
 if len(sys.argv) != 3:
     sys.exit("Usage: python3 compare-reports.py REFERENCE ACTUAL")
 
@@ -43,9 +60,9 @@ reference, actual = sys.argv[1:]
 left = load_report(reference)
 right = load_report(actual)
 try:
-    differ = left != right
+    if left != right:
+        pointer = difference_pointer(left, right)
+        sys.exit(f"{actual} differs from {reference} at {json.dumps(pointer)}")
 except RecursionError:
     sys.exit(f"Cannot compare {reference} and {actual}: nesting is too deep")
-if differ:
-    sys.exit(f"{actual} differs from {reference}")
 print("true")

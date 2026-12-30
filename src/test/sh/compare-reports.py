@@ -1,4 +1,5 @@
 """Exercise the comparator distributed with the offline demo."""
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -31,6 +32,20 @@ with tempfile.TemporaryDirectory() as directory:
                     '{"eligibleListeners":6,"scores":[true,2]}']:
         actual.write_text(invalid)
         assert compare(reference, actual).returncode != 0, invalid
+
+    for before, after, pointer in [
+        ({"recommendations": [{"id": "t01"}]}, {"recommendations": [{"id": "t02"}]}, "/recommendations/0/id"),
+        ({"z": 0, "a": 1}, {"a": True, "z": 1}, "/a"),
+        ({"a/b~": {}}, {"a/b~": {"": None}}, "/a~1b~0/"),
+        ({"ids": [0, 1]}, {"ids": [0]}, "/ids/1"),
+        ({"ids": []}, {"ids": {}}, "/ids"),
+    ]:
+        reference.write_text(json.dumps(before))
+        actual.write_text(json.dumps(after))
+        for left, right in [(reference, actual), (actual, reference)]:
+            result = compare(left, right)
+            assert result.returncode == 1 and not result.stdout, result
+            assert result.stderr.strip() == f"{right} differs from {left} at {json.dumps(pointer)}", result
 
     # The accelerated decoder's nesting limit varies across Python builds.
     # Use the standard Python scanner with a known limit for this regression.
