@@ -31,3 +31,9 @@ with tempfile.TemporaryDirectory() as directory:
                     '{"eligibleListeners":6,"scores":[true,2]}']:
         actual.write_text(invalid)
         assert compare(reference, actual).returncode != 0, invalid
+
+    actual.write_text('{"levels":' + '[' * 10_000 + '0' + ']' * 10_000 + '}')
+    for left, right in [(reference, actual), (actual, reference)]:
+        result = compare(left, right)
+        assert result.returncode == 1 and not result.stdout, result
+        assert result.stderr.strip() == f"Invalid report {actual}: nesting is too deep", result

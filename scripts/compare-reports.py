@@ -30,6 +30,8 @@ def load_report(path):
         if not isinstance(report, dict):
             raise ValueError("expected a JSON object")
         return report
+    except RecursionError:
+        sys.exit(f"Invalid report {path}: nesting is too deep")
     except (OSError, ValueError, InvalidOperation) as error:
         sys.exit(f"Invalid report {path}: {error}")
 
@@ -38,6 +40,12 @@ if len(sys.argv) != 3:
     sys.exit("Usage: python3 compare-reports.py REFERENCE ACTUAL")
 
 reference, actual = sys.argv[1:]
-if load_report(reference) != load_report(actual):
+left = load_report(reference)
+right = load_report(actual)
+try:
+    differ = left != right
+except RecursionError:
+    sys.exit(f"Cannot compare {reference} and {actual}: nesting is too deep")
+if differ:
     sys.exit(f"{actual} differs from {reference}")
 print("true")
