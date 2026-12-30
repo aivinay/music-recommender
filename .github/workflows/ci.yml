@@ -124,6 +124,19 @@ jobs:
           for report in maya.json aggregate.json chronological.json; do
             python3 compare-reports.py "reports/$report" "$report"
           done
+      - name: Verify a first-visit favorite applies to one invocation
+        shell: bash
+        run: |
+          ranking_ids() {
+            java -jar music-recommender.jar recommend newcomer --limit 3 --format json "$@" |
+              jq -ce '[.recommendations[].id]'
+          }
+          baseline=$(ranking_ids)
+          test "$baseline" = '["t09","t01","t02"]'
+          seeded=$(ranking_ids --seed-track t01)
+          test "$seeded" = '["t02","t03","t14"]'
+          restored=$(ranking_ids)
+          test "$restored" = "$baseline"
       - name: Hide and restore a track in the downloaded demo
         run: |
           state=$(mktemp -d)

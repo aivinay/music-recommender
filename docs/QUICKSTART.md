@@ -16,6 +16,18 @@ To see Maya’s three highest-ranked unheard tracks, run:
 java -jar music-recommender.jar recommend maya --limit 3
 ```
 
+## Choose a favorite for a first visit
+
+The demo listener `newcomer` has no listening history. Run these commands from the extracted directory to see how choosing *Platform After Rain* (`t01`) changes the ranking:
+
+```sh
+java -jar music-recommender.jar recommend newcomer --limit 3
+java -jar music-recommender.jar recommend newcomer --limit 3 --seed-track t01
+java -jar music-recommender.jar recommend newcomer --limit 3
+```
+
+The first ranking follows popularity: `t09`, `t01`, `t02`. With the favorite, the demo recommends three other breakbeat tracks: `t02`, `t03`, `t14`. The favorite applies only to that invocation. The third command returns the original three tracks in their original order.
+
 ## Hide and restore a track
 
 Maya’s top three tracks start as `t03`, `t10`, and `t14`. From the extracted directory, run this example with jq and Python 3 installed. It keeps feedback in a temporary directory and removes it when the example finishes.
