@@ -80,7 +80,8 @@ public final class Evaluator {
         return evaluateAggregate(data, limit, maxPerArtist).rankings();
     }
 
-    record AggregateReport(Report rankings, int insufficientHistory) {}
+    /** Rankings for eligible listeners and the number with fewer than two distinct tracks. */
+    public record AggregateReport(Report rankings, int insufficientHistory) {}
 
     private static void requirePositiveLimits(int limit, int maxPerArtist) {
         if (limit < 1) {
@@ -145,11 +146,13 @@ public final class Evaluator {
                 baseline.reciprocalRanks / listeners);
     }
 
-    static AggregateReport evaluateAggregate(MusicData data, int limit) {
+    /** Scores aggregate history and reports the listeners omitted by the holdout split. */
+    public static AggregateReport evaluateAggregate(MusicData data, int limit) {
         return evaluateAggregate(data, limit, Integer.MAX_VALUE);
     }
 
-    static AggregateReport evaluateAggregate(MusicData data, int limit, int maxPerArtist) {
+    /** Applies the per-artist limit to both rankings using the same holdout split. */
+    public static AggregateReport evaluateAggregate(MusicData data, int limit, int maxPerArtist) {
         requirePositiveLimits(limit, maxPerArtist);
         Map<String, List<String>> byUser = new HashMap<>();
         for (Listening row : data.history()) {

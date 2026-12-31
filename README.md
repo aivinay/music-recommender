@@ -464,9 +464,13 @@ import music.*;
 import java.nio.file.Path;
 import java.time.Instant;
 var data = MusicData.load(Path.of("examples/tracks.tsv"), Path.of("examples/listens.tsv"));
-System.out.println(Evaluator.evaluate(data, 3, 1));
+var summary = Evaluator.evaluateAggregate(data, 3, 1);
+System.out.println(summary.rankings());
+System.out.println("Skipped for insufficient history: " + summary.insufficientHistory());
 var events = MusicData.loadEvents(Path.of("examples/chronological-plays.tsv"), data.tracks());
 System.out.println(Evaluator.evaluateDiscovery(data.tracks(), events, Instant.parse("2026-01-01T00:00:00Z"), 3, 1));
 /exit
 EOF
 ```
+
+To interpret the aggregate summary, check both counts. An empty history gives zero for both `summary.rankings().listeners()` and `summary.insufficientHistory()`. If the first is zero and the second is positive, the history contains listeners, but each played only one distinct track. Repeated plays of one track still count as one distinct track.

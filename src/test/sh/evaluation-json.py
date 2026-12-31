@@ -30,6 +30,11 @@ with tempfile.TemporaryDirectory() as directory:
         path.write_text("user_id\ttrack_id\tplays\n" + rows)
         aggregate = report("--listens", str(path))
         assert (aggregate["eligibleListeners"], aggregate["insufficientHistory"]) == (eligible, skipped)
+        capped = report("--listens", str(path), "--max-per-artist", "1")
+        counts = subprocess.check_output(
+            [sys.argv[1], "-cp", sys.argv[2], "src/test/java/client/AggregateCohorts.java",
+             "examples/tracks.tsv", path], text=True).splitlines()
+        assert counts == [f"{r['eligibleListeners']} {r['insufficientHistory']}" for r in (aggregate, capped)]
         if eligible == 0:
             assert aggregate["personalized"] == aggregate["popularity"] == {"hitRate": None, "mrr": None}
         text = subprocess.check_output(evaluate + ["--listens", str(path)], text=True)
