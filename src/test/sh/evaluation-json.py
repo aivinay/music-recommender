@@ -11,6 +11,10 @@ command = evaluate + ["--format", "json"]
 events = ["--events", "examples/chronological-plays.tsv", "--cutoff"]
 
 
+file_api = [sys.argv[1], "-Xmx32m", "-cp", sys.argv[2], "src/test/java/client/FileDiscovery.java",
+            "examples/tracks.tsv"]
+
+
 def report(*args):
     return json.loads(subprocess.check_output(command + ["--limit", "3", *args]))
 
@@ -85,6 +89,9 @@ with tempfile.TemporaryDirectory() as directory:
     assert failed.returncode == 1 and not failed.stdout
     assert f"{path}:{len(rows) + 2}:" in failed.stderr and "invalid-time" in failed.stderr
 
+    failed = subprocess.run(file_api + [path, cutoff], capture_output=True, text=True)
+    assert failed.returncode != 0 and f"{path}:{len(rows) + 2}:" in failed.stderr and "invalid-time" in failed.stderr
+
 # Repeated rows for one listener/track pair must fit in a small heap.
 with tempfile.TemporaryDirectory() as directory:
     path = Path(directory) / "repeated.tsv"
@@ -96,6 +103,7 @@ with tempfile.TemporaryDirectory() as directory:
                   "--cutoff", "2026-01-02T00:00:00Z"]
     repeated = json.loads(subprocess.check_output(small_heap))
     assert (repeated["eligibleListeners"], repeated["missingTraining"], repeated["missingDiscovery"]) == (0, 0, 1)
+    assert subprocess.check_output(file_api + [path, "2026-01-02T00:00:00Z"], text=True).strip() == "0 0 1"
 
 with tempfile.TemporaryDirectory() as directory:
     path = Path(directory) / "events.tsv"
@@ -176,8 +184,8 @@ with tempfile.TemporaryDirectory() as directory:
                       "c\tC\tOther\tG\nx\tX\tTraining\tG\n")
     history.write_text("user_id\ttrack_id\tplays\nmaya\tx\t1\nmaya\tc\t1\n")
     cutoff = "2026-01-01T00:00:00Z"
-    plays.write_text("user_id\ttrack_id\tplayed_at\nmaya\tx\t2025-12-31T00:00:00Z\n"
-                     f"maya\tc\t{cutoff}\n")
+    plays.write_text(f"user_id\ttrack_id\tplayed_at\nmaya\tc\t{cutoff}\n"
+                     "maya\tx\t2025-12-31T00:00:00Z\nmaya\tx\t2025-12-31T00:00:00Z\n")
     for split in (["--listens", history], ["--events", plays, "--cutoff", cutoff]):
         args = evaluate + ["--tracks", tracks, "--limit", "2", *split]
         plain = json.loads(subprocess.check_output(args + ["--format", "json"]))

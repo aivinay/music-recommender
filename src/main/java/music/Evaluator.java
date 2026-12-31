@@ -49,6 +49,18 @@ public final class Evaluator {
         return scoreDiscovery(tracks, builder.finishForScoring(), limit, maxPerArtist);
     }
 
+    /** Reads the catalog and streams chronological events from TSV files. */
+    public static DiscoveryReport evaluateDiscoveryFiles(Path catalog, Path events, Instant cutoff, int limit)
+            throws IOException {
+        return evaluateDiscoveryFiles(catalog, events, cutoff, limit, Integer.MAX_VALUE);
+    }
+
+    /** Applies the artist cap to both rankings while streaming the event TSV. */
+    public static DiscoveryReport evaluateDiscoveryFiles(Path catalog, Path events, Instant cutoff, int limit,
+                                                         int maxPerArtist) throws IOException {
+        return evaluateDiscoveryFile(MusicData.loadCatalog(catalog), events, cutoff, limit, maxPerArtist, null);
+    }
+
     static DiscoveryReport evaluateDiscoveryFile(List<Track> tracks, Path events, Instant cutoff, int limit,
                                                   String expectedEventsSha256)
             throws IOException {

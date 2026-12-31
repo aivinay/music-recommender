@@ -19,6 +19,14 @@ class CappedEvaluation {
                 || !uncapped.equals(Evaluator.evaluateDiscovery(data.tracks(), events, cutoff, 2).rankings())) {
             throw new AssertionError("Unexpected repeated-artist fixture ranking");
         }
+        var catalog = Path.of(args[0]);
+        var file = Path.of(args[2]);
+        if (!Evaluator.evaluateDiscoveryFiles(catalog, file, cutoff, 2, 1)
+                .equals(Evaluator.evaluateDiscovery(data.tracks(), events, cutoff, 2, 1))
+                || !Evaluator.evaluateDiscoveryFiles(catalog, file, cutoff, 2)
+                .equals(Evaluator.evaluateDiscovery(data.tracks(), events, cutoff, 2))) {
+            throw new AssertionError("File-backed and in-memory reports differ");
+        }
         var empty = new MusicData(data.tracks(), List.of());
         for (int cap : new int[]{0, -1}) {
             expectInvalidCap(() -> Evaluator.evaluate(empty, 2, cap));
