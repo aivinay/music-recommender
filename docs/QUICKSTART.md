@@ -113,7 +113,7 @@ With just the Java executable and JAR arguments, the script allows five seconds 
 
 After the HTTP checks pass, the script sends SIGTERM to its server and waits up to five seconds for it to exit. If the deadline expires, the script stops the server with SIGKILL and reports failure.
 
-The startup check uses Bash, curl, Python 3, and standard Unix utilities. In GitHub **Actions → Java CI**, open the push run where you downloaded the ZIP. Its summary shows the branch and commit. A candidate run shows a branch under `ci/`. A published run shows `main`. Follow the commit link and copy its full SHA. Paste that SHA at the prompt below in the extracted directory. The first two checks compare the run’s SHA with the package metadata and the JAR before the HTTP check starts.
+The startup check uses Bash, curl, Python 3, and standard Unix utilities. Open the GitHub Actions run listed as `build.run_url` in `build-info.txt`. In the repository’s **Actions → Java CI** history, confirm the run and its branch against `source.ref` in the file. Use the commit linked on the run summary as the independent source of the expected revision. A candidate run shows a branch under `ci/`. A published run shows `main`. Follow the commit link and copy its full SHA. Paste that SHA at the prompt below in the extracted directory. The first two checks compare the run’s SHA with the package metadata and the JAR before the HTTP check starts.
 
 ```sh
 printf 'Expected commit SHA: '

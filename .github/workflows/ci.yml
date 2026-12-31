@@ -26,6 +26,8 @@ jobs:
           mkdir -p examples
           cp ../examples/{tracks,listens,chronological-plays}.tsv examples/
           printf 'source.sha = %s\n' "$GITHUB_SHA" > build-info.txt
+          printf 'source.ref = %s\n' "$GITHUB_REF" >> build-info.txt
+          printf 'build.run_url = %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> build-info.txt
           java -XshowSettings:properties -version 2>&1 |
             sed -nE 's/^ +((java\.vendor|java\.runtime\.version|os\.name|os\.arch) = .+)$/\1/p' >> build-info.txt
           mkdir -p reports
@@ -99,6 +101,8 @@ jobs:
           test -s QUICKSTART.md && test -r QUICKSTART.md
           test "$(java -jar music-recommender.jar --version)" = "$GITHUB_SHA"
           grep -Fx "source.sha = $GITHUB_SHA" build-info.txt
+          grep -Fx "source.ref = $GITHUB_REF" build-info.txt
+          grep -Fx "build.run_url = $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" build-info.txt
           grep -Fx 'java.vendor = Eclipse Adoptium' build-info.txt
           grep -E '^java\.runtime\.version = 17[.+].+\+.+' build-info.txt
           grep -E '^os\.arch = .+' build-info.txt
