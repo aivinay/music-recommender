@@ -31,7 +31,13 @@ public final class Evaluator {
      */
     public static DiscoveryReport evaluateDiscovery(List<Track> tracks, List<MusicData.PlayEvent> events,
                                                     Instant cutoff, int limit) {
-        requirePositiveLimit(limit);
+        return evaluateDiscovery(tracks, events, cutoff, limit, Integer.MAX_VALUE);
+    }
+
+    /** Limits tracks per artist in both chronological rankings before scoring. */
+    public static DiscoveryReport evaluateDiscovery(List<Track> tracks, List<MusicData.PlayEvent> events,
+                                                    Instant cutoff, int limit, int maxPerArtist) {
+        requirePositiveLimits(limit, maxPerArtist);
         var builder = new DiscoverySplit.Builder(cutoff);
         Set<String> trackIds = MusicData.catalogIds(tracks);
         for (MusicData.PlayEvent event : events) {
@@ -40,7 +46,7 @@ public final class Evaluator {
             }
             builder.add(event);
         }
-        return scoreDiscovery(tracks, builder.finishForScoring(), limit, Integer.MAX_VALUE);
+        return scoreDiscovery(tracks, builder.finishForScoring(), limit, maxPerArtist);
     }
 
     static DiscoveryReport evaluateDiscoveryFile(List<Track> tracks, Path events, Instant cutoff, int limit,
@@ -51,7 +57,7 @@ public final class Evaluator {
 
     static DiscoveryReport evaluateDiscoveryFile(List<Track> tracks, Path events, Instant cutoff, int limit,
                                                  int maxPerArtist, String expectedEventsSha256) throws IOException {
-        requirePositiveLimit(limit);
+        requirePositiveLimits(limit, maxPerArtist);
         var builder = new DiscoverySplit.Builder(cutoff);
         MusicData.forEachEvent(events, tracks, builder::add, expectedEventsSha256);
         return scoreDiscovery(tracks, builder.finishForScoring(), limit, maxPerArtist);
@@ -66,14 +72,22 @@ public final class Evaluator {
     }
 
     public static Report evaluate(MusicData data, int limit) {
-        return evaluateAggregate(data, limit).rankings();
+        return evaluate(data, limit, Integer.MAX_VALUE);
+    }
+
+    /** Limits tracks per artist in both aggregate rankings before scoring. */
+    public static Report evaluate(MusicData data, int limit, int maxPerArtist) {
+        return evaluateAggregate(data, limit, maxPerArtist).rankings();
     }
 
     record AggregateReport(Report rankings, int insufficientHistory) {}
 
-    private static void requirePositiveLimit(int limit) {
+    private static void requirePositiveLimits(int limit, int maxPerArtist) {
         if (limit < 1) {
             throw new IllegalArgumentException("limit must be positive");
+        }
+        if (maxPerArtist < 1) {
+            throw new IllegalArgumentException("maxPerArtist must be positive");
         }
     }
 
@@ -136,7 +150,7 @@ public final class Evaluator {
     }
 
     static AggregateReport evaluateAggregate(MusicData data, int limit, int maxPerArtist) {
-        requirePositiveLimit(limit);
+        requirePositiveLimits(limit, maxPerArtist);
         Map<String, List<String>> byUser = new HashMap<>();
         for (Listening row : data.history()) {
             var tracks = byUser.get(row.userId());

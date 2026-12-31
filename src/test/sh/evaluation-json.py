@@ -186,3 +186,6 @@ with tempfile.TemporaryDirectory() as directory:
         for bad_cap in ("0", "-1", "many"):
             invalid = subprocess.run(args + ["--max-per-artist", bad_cap], capture_output=True)
             assert invalid.returncode == 2 and not invalid.stdout and b"--max-per-artist" in invalid.stderr
+
+    subprocess.run([sys.argv[1], "-cp", sys.argv[2], "src/test/java/client/CappedEvaluation.java",
+                    tracks, history, plays, cutoff], check=True)

@@ -455,3 +455,18 @@ for (var pick : model.recommend("maya", 5)) {
     System.out.println(pick.track().title() + " — " + pick.reason());
 }
 ```
+
+To evaluate the demo with at most one track per artist in each top-three ranking, run this from the repository root after `make build`. Both the personalized model and popularity baseline use the cap.
+
+```sh
+jshell --class-path build/music-recommender.jar <<'EOF'
+import music.*;
+import java.nio.file.Path;
+import java.time.Instant;
+var data = MusicData.load(Path.of("examples/tracks.tsv"), Path.of("examples/listens.tsv"));
+System.out.println(Evaluator.evaluate(data, 3, 1));
+var events = MusicData.loadEvents(Path.of("examples/chronological-plays.tsv"), data.tracks());
+System.out.println(Evaluator.evaluateDiscovery(data.tracks(), events, Instant.parse("2026-01-01T00:00:00Z"), 3, 1));
+/exit
+EOF
+```

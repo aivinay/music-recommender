@@ -1,0 +1,37 @@
+package client;
+
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import music.Evaluator;
+import music.MusicData;
+
+class CappedEvaluation {
+    public static void main(String[] args) throws Exception {
+        var data = MusicData.load(Path.of(args[0]), Path.of(args[1]));
+        var events = MusicData.loadEvents(Path.of(args[2]), data.tracks());
+        var cutoff = Instant.parse(args[3]);
+        var capped = new Evaluator.Report(1, 1, 0.5, 1, 0.5);
+        var uncapped = new Evaluator.Report(1, 0, 0, 0, 0);
+        if (!capped.equals(Evaluator.evaluate(data, 2, 1))
+                || !capped.equals(Evaluator.evaluateDiscovery(data.tracks(), events, cutoff, 2, 1).rankings())
+                || !uncapped.equals(Evaluator.evaluate(data, 2))
+                || !uncapped.equals(Evaluator.evaluateDiscovery(data.tracks(), events, cutoff, 2).rankings())) {
+            throw new AssertionError("Unexpected repeated-artist fixture ranking");
+        }
+        var empty = new MusicData(data.tracks(), List.of());
+        for (int cap : new int[]{0, -1}) {
+            expectInvalidCap(() -> Evaluator.evaluate(empty, 2, cap));
+            expectInvalidCap(() -> Evaluator.evaluateDiscovery(data.tracks(), List.of(), cutoff, 2, cap));
+        }
+    }
+
+    private static void expectInvalidCap(Runnable evaluate) {
+        try {
+            evaluate.run();
+        } catch (IllegalArgumentException expected) {
+            return;
+        }
+        throw new AssertionError("Accepted a nonpositive artist cap");
+    }
+}
