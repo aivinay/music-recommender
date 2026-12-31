@@ -113,11 +113,13 @@ With just the Java executable and JAR arguments, the script allows five seconds 
 
 After the HTTP checks pass, the script sends SIGTERM to its server and waits up to five seconds for it to exit. If the deadline expires, the script stops the server with SIGKILL and reports failure.
 
-The startup check uses Bash, curl, Python 3, and standard Unix utilities. Copy the full commit SHA from the **main push** in GitHub Actions that produced this ZIP. Paste it at the prompt in the same terminal.
+The startup check uses Bash, curl, Python 3, and standard Unix utilities. In GitHub **Actions → Java CI**, open the push run where you downloaded the ZIP. Its summary shows the branch and commit. A candidate run shows a branch under `ci/`. A published run shows `main`. Follow the commit link and copy its full SHA. Paste that SHA at the prompt below in the extracted directory. The first two checks compare the run’s SHA with the package metadata and the JAR before the HTTP check starts.
 
 ```sh
 printf 'Expected commit SHA: '
 IFS= read -r expected_sha && test -n "$expected_sha" &&
+    grep -Fx "source.sha = $expected_sha" build-info.txt &&
+    test "$(java -jar music-recommender.jar --version)" = "$expected_sha" &&
     bash packaged-readiness.sh java music-recommender.jar "$expected_sha"
 ```
 
