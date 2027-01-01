@@ -95,8 +95,19 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         return load(catalog, history, null, null);
     }
 
-    static MusicData load(Path catalog, Path history, String expectedTracksSha256, String expectedHistorySha256)
+    /**
+     * Loads a catalog and aggregate history, verifying each non-null expected SHA-256
+     * against the bytes read from its file. Both pins must be null or 64 hexadecimal digits.
+     * A catalog mismatch is reported before the history file is opened.
+     */
+    public static MusicData load(Path catalog, Path history, String expectedTracksSha256, String expectedHistorySha256)
             throws IOException {
+        if (expectedTracksSha256 != null) {
+            parseSha256("expectedTracksSha256", expectedTracksSha256);
+        }
+        if (expectedHistorySha256 != null) {
+            parseSha256("expectedHistorySha256", expectedHistorySha256);
+        }
         List<Track> tracks = new ArrayList<>();
         Set<String> trackIds = readCatalog(catalog, expectedTracksSha256, tracks::add);
         List<Listening> rows = new ArrayList<>();
