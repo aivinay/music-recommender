@@ -2,6 +2,7 @@ package client;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -54,6 +55,22 @@ class CappedEvaluation {
         expectMalformed("expectedEventsSha256",
                 () -> Evaluator.evaluateDiscoveryFiles(catalog, file, cutoff, 2, 1, null, "g".repeat(64)));
 
+        Path missingCatalog = catalog.resolveSibling("absent-catalog.tsv");
+        expectInvalidArgument("limit must be positive",
+                () -> Evaluator.evaluateDiscoveryFiles(missingCatalog, missingEvents, cutoff, 0));
+        expectInvalidArgument("maxPerArtist must be positive",
+                () -> Evaluator.evaluateDiscoveryFiles(missingCatalog, missingEvents, cutoff, 2, -1));
+        expectInvalidArgument("cutoff is required",
+                () -> Evaluator.evaluateDiscoveryFiles(missingCatalog, missingEvents, null, 2, 1, catalogPin, eventPin));
+        try {
+            Evaluator.evaluateDiscoveryFiles(missingCatalog, missingEvents, cutoff, 2);
+            throw new AssertionError("Expected the missing catalog to cause an I/O failure");
+        } catch (NoSuchFileException ex) {
+            if (!missingCatalog.toString().equals(ex.getFile())) {
+                throw new AssertionError("Expected an I/O failure for the catalog", ex);
+            }
+        }
+
         var empty = new MusicData(data.tracks(), List.of());
         for (int cap : new int[]{0, -1}) {
             expectInvalidCap(() -> Evaluator.evaluate(empty, 2, cap));
@@ -91,6 +108,18 @@ class CappedEvaluation {
             return;
         }
         throw new AssertionError("Accepted a malformed checksum");
+    }
+
+    private static void expectInvalidArgument(String message, Evaluation evaluate) throws IOException {
+        try {
+            evaluate.run();
+        } catch (IllegalArgumentException ex) {
+            if (!message.equals(ex.getMessage())) {
+                throw new AssertionError("Expected " + message, ex);
+            }
+            return;
+        }
+        throw new AssertionError("Expected " + message);
     }
 
     private static String digest(Path fixture) throws Exception {
