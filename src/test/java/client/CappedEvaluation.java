@@ -1,10 +1,11 @@
 package client;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.util.HexFormat;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.List;
 import music.Evaluator;
 import music.MusicData;
@@ -41,11 +42,55 @@ class CappedEvaluation {
                 }
             }
         }
+        String wrongPin = "0".repeat(64);
+        // A missing event file makes an attempt to open it before checking the catalog observable.
+        Path missingEvents = file.resolveSibling("absent-events.tsv");
+        expectMismatch(catalog, wrongPin, catalogPin,
+                () -> Evaluator.evaluateDiscoveryFiles(catalog, missingEvents, cutoff, 2, 1, wrongPin, null));
+        expectMismatch(file, wrongPin, eventPin,
+                () -> Evaluator.evaluateDiscoveryFiles(catalog, file, cutoff, 2, 1, catalogPin, wrongPin));
+        expectMalformed("expectedTracksSha256",
+                () -> Evaluator.evaluateDiscoveryFiles(catalog, file, cutoff, 2, 1, "a".repeat(63), null));
+        expectMalformed("expectedEventsSha256",
+                () -> Evaluator.evaluateDiscoveryFiles(catalog, file, cutoff, 2, 1, null, "g".repeat(64)));
+
         var empty = new MusicData(data.tracks(), List.of());
         for (int cap : new int[]{0, -1}) {
             expectInvalidCap(() -> Evaluator.evaluate(empty, 2, cap));
             expectInvalidCap(() -> Evaluator.evaluateDiscovery(data.tracks(), List.of(), cutoff, 2, cap));
         }
+    }
+
+    @FunctionalInterface
+    private interface Evaluation {
+        void run() throws IOException;
+    }
+
+    private static void expectMismatch(Path path, String expected, String actual, Evaluation evaluation)
+            throws IOException {
+        try {
+            evaluation.run();
+        } catch (IOException ex) {
+            String message = ex.getMessage();
+            if (!message.contains(path.toString()) || !message.contains("expected SHA-256 " + expected)
+                    || !message.contains("actual " + actual)) {
+                throw new AssertionError("Incomplete checksum diagnostic", ex);
+            }
+            return;
+        }
+        throw new AssertionError("Returned a report for a mismatched checksum");
+    }
+
+    private static void expectMalformed(String argument, Evaluation evaluation) throws IOException {
+        try {
+            evaluation.run();
+        } catch (IllegalArgumentException ex) {
+            if (!ex.getMessage().contains(argument) || !ex.getMessage().contains("64 hexadecimal digits")) {
+                throw new AssertionError("Incomplete checksum format diagnostic", ex);
+            }
+            return;
+        }
+        throw new AssertionError("Accepted a malformed checksum");
     }
 
     private static String digest(Path fixture) throws Exception {
