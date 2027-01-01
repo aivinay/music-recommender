@@ -188,3 +188,38 @@ java -jar music-recommender.jar evaluate --events examples/chronological-plays.t
 ```
 
 The report shows `missingDiscovery` of 3 and `eligibleListeners` of 0. Both models report `null` for hit rate and mean reciprocal rank because there are no discoveries to score.
+
+## Verify approved inputs from Java
+
+For a reproducible discovery evaluation, obtain both expected SHA-256 values from your approved dataset manifest. The evaluator checks each TSV as it reads it. A catalog mismatch stops evaluation before it opens the events file. Either pin can be `null` when that file does not need verification.
+
+Save the following as `PinnedDiscovery.java` in the extracted package directory. It requires both pins and prints the report only after verification succeeds.
+
+```java
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Instant;
+import music.Evaluator;
+
+class PinnedDiscovery {
+    public static void main(String[] args) throws IOException {
+        if (args.length != 2) {
+            throw new IllegalArgumentException("Supply the approved catalog and event SHA-256 values");
+        }
+        var report = Evaluator.evaluateDiscoveryFiles(
+                Path.of("examples/tracks.tsv"), Path.of("examples/chronological-plays.tsv"),
+                Instant.parse("2026-01-01T00:00:00Z"), 3, 1, args[0], args[1]);
+        System.out.println(report);
+    }
+}
+```
+
+With a JDK 17 or newer, set `TRACKS_SHA256` and `EVENTS_SHA256` to the approved values and run the example from the package directory.
+
+```sh
+java --class-path music-recommender.jar PinnedDiscovery.java \
+    "${TRACKS_SHA256:?set the approved catalog digest}" \
+    "${EVENTS_SHA256:?set the approved event digest}"
+```
+
+For the bundled files, the report counts one eligible listener, one listener missing training history, and one missing a discovery.
