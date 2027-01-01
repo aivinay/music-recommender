@@ -71,8 +71,10 @@ public final class Evaluator {
         if (expectedEventsSha256 != null) {
             MusicData.parseSha256("expectedEventsSha256", expectedEventsSha256);
         }
+        requirePositiveLimits(limit, maxPerArtist);
+        var builder = new DiscoverySplit.Builder(cutoff);
         var tracks = MusicData.loadCatalog(catalog, expectedTracksSha256);
-        return evaluateDiscoveryFile(tracks, events, cutoff, limit, maxPerArtist, expectedEventsSha256);
+        return scoreDiscoveryFile(tracks, events, builder, limit, maxPerArtist, expectedEventsSha256);
     }
 
     static DiscoveryReport evaluateDiscoveryFile(List<Track> tracks, Path events, Instant cutoff, int limit,
@@ -85,6 +87,12 @@ public final class Evaluator {
                                                  int maxPerArtist, String expectedEventsSha256) throws IOException {
         requirePositiveLimits(limit, maxPerArtist);
         var builder = new DiscoverySplit.Builder(cutoff);
+        return scoreDiscoveryFile(tracks, events, builder, limit, maxPerArtist, expectedEventsSha256);
+    }
+
+    private static DiscoveryReport scoreDiscoveryFile(List<Track> tracks, Path events, DiscoverySplit.Builder builder,
+                                                       int limit, int maxPerArtist, String expectedEventsSha256)
+            throws IOException {
         MusicData.forEachEvent(events, tracks, builder::add, expectedEventsSha256);
         return scoreDiscovery(tracks, builder.finishForScoring(), limit, maxPerArtist);
     }
