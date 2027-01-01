@@ -71,11 +71,36 @@ class CappedEvaluation {
             }
         }
 
+        checkAggregatePins(catalog, Path.of(args[1]), data, catalogPin);
+
         var empty = new MusicData(data.tracks(), List.of());
         for (int cap : new int[]{0, -1}) {
             expectInvalidCap(() -> Evaluator.evaluate(empty, 2, cap));
             expectInvalidCap(() -> Evaluator.evaluateDiscovery(data.tracks(), List.of(), cutoff, 2, cap));
         }
+    }
+
+    private static void checkAggregatePins(Path catalog, Path history, MusicData expected, String catalogPin)
+            throws Exception {
+        String historyPin = digest(history);
+        for (String tracksHash : new String[]{null, catalogPin}) {
+            for (String historyHash : new String[]{null, historyPin}) {
+                if (!expected.equals(MusicData.load(catalog, history, tracksHash, historyHash))) {
+                    throw new AssertionError("Aggregate data changed when verifying checksums");
+                }
+            }
+        }
+        Path missingHistory = history.resolveSibling("absent-history.tsv");
+        Path missingCatalog = catalog.resolveSibling("absent-catalog.tsv");
+        String wrongPin = "0".repeat(64);
+        expectMismatch(catalog, wrongPin, catalogPin,
+                () -> MusicData.load(catalog, missingHistory, wrongPin, historyPin));
+        expectMismatch(history, wrongPin, historyPin,
+                () -> MusicData.load(catalog, history, catalogPin, wrongPin));
+        expectMalformed("expectedTracksSha256",
+                () -> MusicData.load(missingCatalog, missingHistory, "1234", null));
+        expectMalformed("expectedHistorySha256",
+                () -> MusicData.load(missingCatalog, missingHistory, null, "g".repeat(64)));
     }
 
     @FunctionalInterface
@@ -95,7 +120,7 @@ class CappedEvaluation {
             }
             return;
         }
-        throw new AssertionError("Returned a report for a mismatched checksum");
+        throw new AssertionError("Accepted input with a mismatched checksum");
     }
 
     private static void expectMalformed(String argument, Evaluation evaluation) throws IOException {
