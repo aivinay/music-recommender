@@ -223,3 +223,34 @@ java --class-path music-recommender.jar PinnedDiscovery.java \
 ```
 
 For the bundled files, the report counts one eligible listener, one listener missing training history, and one missing a discovery.
+
+### Load a catalog and aggregate listening history
+
+For aggregate evaluation, obtain the approved SHA-256 values for `tracks.tsv` and `listens.tsv` from your dataset manifest. Save this client as `PinnedAggregate.java` in the extracted package directory. `MusicData.load` checks each file during parsing. A catalog mismatch stops the load before the history file is opened. Pass `null` for either digest to verify only the other file.
+
+```java
+import java.io.IOException;
+import java.nio.file.Path;
+import music.MusicData;
+
+class PinnedAggregate {
+    public static void main(String[] args) throws IOException {
+        if (args.length != 2) {
+            throw new IllegalArgumentException("Supply the approved catalog and history SHA-256 values");
+        }
+        var data = MusicData.load(Path.of("examples/tracks.tsv"), Path.of("examples/listens.tsv"),
+                args[0], args[1]);
+        System.out.printf("%d tracks, %d history rows%n", data.tracks().size(), data.history().size());
+    }
+}
+```
+
+Set `TRACKS_SHA256` and `HISTORY_SHA256` to those manifest values and run the client with JDK 17 or newer.
+
+```sh
+java --class-path music-recommender.jar PinnedAggregate.java \
+    "${TRACKS_SHA256:?set the approved catalog digest}" \
+    "${HISTORY_SHA256:?set the approved aggregate history digest}"
+```
+
+The bundled dataset prints `14 tracks, 24 history rows`. A checksum mismatch reports the input path and the expected and actual digests.
