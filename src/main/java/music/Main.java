@@ -194,16 +194,16 @@ public final class Main {
                         if (!validate && !args[0].equals("evaluate")) {
                             throw new IllegalArgumentException(option + " requires validate or evaluate with --events");
                         }
-                        expectedDigests.put(option, parseSha256(option, value));
+                        expectedDigests.put(option, MusicData.parseSha256(option, value));
                     }
                     case "--expect-tracks-sha256", "--expect-history-sha256" -> {
-                        expectedDigests.put(option, parseSha256(option, value));
+                        expectedDigests.put(option, MusicData.parseSha256(option, value));
                     }
                     case "--expect-feedback-sha256" -> {
                         if (!Set.of("validate", "serve", "recommend").contains(args[0])) {
                             throw new IllegalArgumentException(option + " requires validate, serve, or recommend");
                         }
-                        expectedDigests.put(option, parseSha256(option, value));
+                        expectedDigests.put(option, MusicData.parseSha256(option, value));
                     }
                     case "--port" -> {
                         if (!args[0].equals("serve")) throw new IllegalArgumentException("--port requires serve");
@@ -456,13 +456,6 @@ public final class Main {
             throw new IllegalArgumentException(option + " requires a nonempty file path");
         }
         return Path.of(value);
-    }
-
-    private static String parseSha256(String option, String value) {
-        if (!value.matches("[0-9a-fA-F]{64}")) {
-            throw new IllegalArgumentException(option + " requires 64 hexadecimal digits");
-        }
-        return value;
     }
 
     private static int parsePositive(String option, String value) {

@@ -1,6 +1,9 @@
 package client;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.time.Instant;
 import java.util.List;
 import music.Evaluator;
@@ -27,11 +30,26 @@ class CappedEvaluation {
                 .equals(Evaluator.evaluateDiscovery(data.tracks(), events, cutoff, 2))) {
             throw new AssertionError("File-backed and in-memory reports differ");
         }
+        var expected = Evaluator.evaluateDiscoveryFiles(catalog, file, cutoff, 2, 1);
+        String catalogPin = digest(catalog);
+        String eventPin = digest(file);
+        for (String tracksHash : new String[]{null, catalogPin}) {
+            for (String eventsHash : new String[]{null, eventPin}) {
+                var pinned = Evaluator.evaluateDiscoveryFiles(catalog, file, cutoff, 2, 1, tracksHash, eventsHash);
+                if (!expected.equals(pinned)) {
+                    throw new AssertionError("Checksum verification changed the discovery report");
+                }
+            }
+        }
         var empty = new MusicData(data.tracks(), List.of());
         for (int cap : new int[]{0, -1}) {
             expectInvalidCap(() -> Evaluator.evaluate(empty, 2, cap));
             expectInvalidCap(() -> Evaluator.evaluateDiscovery(data.tracks(), List.of(), cutoff, 2, cap));
         }
+    }
+
+    private static String digest(Path fixture) throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(fixture)));
     }
 
     private static void expectInvalidCap(Runnable evaluate) {

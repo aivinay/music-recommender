@@ -104,6 +104,13 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         return new MusicData(tracks, rows);
     }
 
+    static String parseSha256(String label, String value) {
+        if (!value.matches("[0-9a-fA-F]{64}")) {
+            throw new IllegalArgumentException(label + " requires 64 hexadecimal digits");
+        }
+        return value;
+    }
+
     private static MessageDigest sha256() {
         try {
             return MessageDigest.getInstance("SHA-256");

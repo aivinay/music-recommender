@@ -58,7 +58,21 @@ public final class Evaluator {
     /** Applies the artist cap to both rankings while streaming the event TSV. */
     public static DiscoveryReport evaluateDiscoveryFiles(Path catalog, Path events, Instant cutoff, int limit,
                                                          int maxPerArtist) throws IOException {
-        return evaluateDiscoveryFile(MusicData.loadCatalog(catalog), events, cutoff, limit, maxPerArtist, null);
+        return evaluateDiscoveryFiles(catalog, events, cutoff, limit, maxPerArtist, null, null);
+    }
+
+    /** Verifies each non-null expected SHA-256 while reading the corresponding TSV. */
+    public static DiscoveryReport evaluateDiscoveryFiles(Path catalog, Path events, Instant cutoff, int limit,
+                                                         int maxPerArtist, String expectedTracksSha256,
+                                                         String expectedEventsSha256) throws IOException {
+        if (expectedTracksSha256 != null) {
+            MusicData.parseSha256("expectedTracksSha256", expectedTracksSha256);
+        }
+        if (expectedEventsSha256 != null) {
+            MusicData.parseSha256("expectedEventsSha256", expectedEventsSha256);
+        }
+        var tracks = MusicData.loadCatalog(catalog, expectedTracksSha256);
+        return evaluateDiscoveryFile(tracks, events, cutoff, limit, maxPerArtist, expectedEventsSha256);
     }
 
     static DiscoveryReport evaluateDiscoveryFile(List<Track> tracks, Path events, Instant cutoff, int limit,
