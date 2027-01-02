@@ -79,7 +79,8 @@ public record MusicData(List<Track> tracks, List<Listening> history) {
         return readCatalog(catalog, expectedSha256, track -> {});
     }
 
-    private static Set<String> readCatalog(Path catalog, String expectedSha256, Consumer<Track> consume) throws IOException {
+    /** Streams validated tracks to the consumer and returns their IDs for checking related rows. */
+    static Set<String> readCatalog(Path catalog, String expectedSha256, Consumer<Track> consume) throws IOException {
         Set<String> ids = new HashSet<>();
         forEachRow(catalog, "id\ttitle\tartist\tgenre", fields -> {
             Track track = new Track(fields[0], fields[1], fields[2], fields[3]);
