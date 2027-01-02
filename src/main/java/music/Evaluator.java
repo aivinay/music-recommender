@@ -73,8 +73,9 @@ public final class Evaluator {
         }
         requirePositiveLimits(limit, maxPerArtist);
         var builder = new DiscoverySplit.Builder(cutoff);
-        var tracks = MusicData.loadCatalog(catalog, expectedTracksSha256);
-        return scoreDiscoveryFile(tracks, events, builder, limit, maxPerArtist, expectedEventsSha256);
+        List<Track> tracks = new ArrayList<>();
+        Set<String> trackIds = MusicData.readCatalog(catalog, expectedTracksSha256, tracks::add);
+        return scoreDiscoveryFile(tracks, trackIds, events, builder, limit, maxPerArtist, expectedEventsSha256);
     }
 
     static DiscoveryReport evaluateDiscoveryFile(List<Track> tracks, Path events, Instant cutoff, int limit,
@@ -87,13 +88,15 @@ public final class Evaluator {
                                                  int maxPerArtist, String expectedEventsSha256) throws IOException {
         requirePositiveLimits(limit, maxPerArtist);
         var builder = new DiscoverySplit.Builder(cutoff);
-        return scoreDiscoveryFile(tracks, events, builder, limit, maxPerArtist, expectedEventsSha256);
+        return scoreDiscoveryFile(tracks, MusicData.catalogIds(tracks), events, builder, limit, maxPerArtist,
+                expectedEventsSha256);
     }
 
-    private static DiscoveryReport scoreDiscoveryFile(List<Track> tracks, Path events, DiscoverySplit.Builder builder,
-                                                       int limit, int maxPerArtist, String expectedEventsSha256)
+    private static DiscoveryReport scoreDiscoveryFile(List<Track> tracks, Set<String> trackIds, Path events,
+                                                       DiscoverySplit.Builder builder, int limit, int maxPerArtist,
+                                                       String expectedEventsSha256)
             throws IOException {
-        MusicData.forEachEvent(events, tracks, builder::add, expectedEventsSha256);
+        MusicData.forEachEvent(events, trackIds, builder::add, expectedEventsSha256);
         return scoreDiscovery(tracks, builder.finishForScoring(), limit, maxPerArtist);
     }
 
