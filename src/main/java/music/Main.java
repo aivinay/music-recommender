@@ -292,8 +292,8 @@ public final class Main {
                 if (!args[0].equals("evaluate") || events == null || cutoff == null || listens != null) {
                     throw new IllegalArgumentException("Use --events and --cutoff together with evaluate, without --listens");
                 }
-                var catalog = MusicData.loadCatalog(tracks, expectedTracks);
-                var report = Evaluator.evaluateDiscoveryFile(catalog, events, cutoff, limit, maxPerArtist, expectedEvents);
+                var report = Evaluator.evaluateDiscoveryFiles(tracks, events, cutoff, limit, maxPerArtist,
+                        expectedTracks, expectedEvents);
                 if (jsonReport) {
                     String fields = ",\"cutoff\":\"" + cutoff + "\",\"missingTraining\":" + report.missingTraining()
                             + ",\"missingDiscovery\":" + report.missingDiscovery();
